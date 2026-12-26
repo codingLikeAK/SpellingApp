@@ -1,6 +1,7 @@
 const STORAGE_KEY = "wortweise-progress-v1";
 const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
 const STACK_CAPACITY = 10;
+const ERROR_RETRY_DELAY = 2;
 const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
 const STACKS = [
   { name: "Neu", description: "Noch offen" },
@@ -46,6 +47,8 @@ let words = loadProgress();
 let speechSettings = loadSpeechSettings();
 let currentWordId = null;
 let feedbackTimer;
+let studyTurns = 0;
+const retryQueue = [];
 
 function loadProgress() {
   try {
@@ -165,11 +168,26 @@ function getStackCounts() {
 }
 
 function selectNextWord() {
+  while (retryQueue.length) {
+    const dueRetryIndex = retryQueue.findIndex((retry) => retry.dueTurn <= studyTurns);
+    if (dueRetryIndex < 0) break;
+    const [retry] = retryQueue.splice(dueRetryIndex, 1);
+    const candidate = words.find((word) => word.id === retry.id);
+    if (candidate) return candidate;
+  }
+
+  const queuedIds = new Set(retryQueue.map((retry) => retry.id));
   const counts = getStackCounts();
   for (let stack = 0; stack < 4; stack += 1) {
     if (stack > 0 && counts[stack] === 0) continue;
     if (stack < 3 && counts[stack + 1] >= STACK_CAPACITY) continue;
-    const candidate = words.find((word) => word.stack === stack);
+    const candidate = words.find((word) => word.stack === stack && !queuedIds.has(word.id));
+    if (candidate) return candidate;
+  }
+
+  while (retryQueue.length) {
+    const [retry] = retryQueue.splice(0, 1);
+    const candidate = words.find((word) => word.id === retry.id);
     if (candidate) return candidate;
   }
   return null;
@@ -431,14 +449,16 @@ elements.answerForm.addEventListener("submit", (event) => {
     setFeedback("Bitte schreibe zuerst ein Wort auf.", true);
     return;
   }
+  studyTurns += 1;
 
   if (answer !== current.text) {
     if (current.stack > 0) {
       current.stack -= 1;
-      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1} und kommt in einer späteren Wiederholungsrunde erneut.`, true);
+      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1} und wird unabhängig vom Stapel erneut vorgelegt.`, true);
     } else {
-      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1 und kommt in einer späteren Wiederholungsrunde erneut.", true);
+      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1 und wird unabhängig vom Stapel erneut vorgelegt.", true);
     }
+    retryQueue.push({ id: current.id, dueTurn: studyTurns + ERROR_RETRY_DELAY });
     showSpellingCorrection(current.text, answer);
     const currentIndex = words.indexOf(current);
     words.splice(currentIndex, 1);
@@ -543,6 +563,8 @@ elements.backupFile.addEventListener("change", async () => {
     }
     words = backup.words;
     currentWordId = null;
+    studyTurns = 0;
+    retryQueue.length = 0;
     saveProgress();
     renderStudy();
     speakCurrentWord();
