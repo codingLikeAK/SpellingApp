@@ -433,7 +433,12 @@ elements.answerForm.addEventListener("submit", (event) => {
   }
 
   if (answer !== current.text) {
-    setFeedback("Noch nicht ganz. Das Wort bleibt in diesem Stapel.", true);
+    if (current.stack > 0) {
+      current.stack -= 1;
+      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1}.`, true);
+    } else {
+      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1.", true);
+    }
     showSpellingCorrection(current.text, answer);
     const currentIndex = words.indexOf(current);
     words.splice(currentIndex, 1);
