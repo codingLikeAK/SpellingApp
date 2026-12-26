@@ -435,9 +435,9 @@ elements.answerForm.addEventListener("submit", (event) => {
   if (answer !== current.text) {
     if (current.stack > 0) {
       current.stack -= 1;
-      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1}.`, true);
+      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1} und kommt in einer späteren Wiederholungsrunde erneut.`, true);
     } else {
-      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1.", true);
+      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1 und kommt in einer späteren Wiederholungsrunde erneut.", true);
     }
     showSpellingCorrection(current.text, answer);
     const currentIndex = words.indexOf(current);

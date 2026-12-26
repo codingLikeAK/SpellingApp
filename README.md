@@ -23,7 +23,7 @@ Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deut
 4. **Stapel 4:** letzte Lernstufe
 5. **Gelernt:** erfolgreich abgeschlossene Wörter
 
-Richtig geschriebene Wörter rücken jeweils einen Stapel weiter. Falsch geschriebene Wörter rücken einen Stapel zurück; in Stapel 1 bleiben sie dort. Sie werden später erneut vorgelegt. In den Stapeln 2, 3 und 4 können sich jeweils höchstens zehn Wörter befinden.
+Das System verbindet zwei Wiederholungsebenen: Die äußere Ebene sind die Lernstapel; die innere Ebene sind Wiederholungsrunden. Richtig geschriebene Wörter rücken jeweils einen Stapel weiter. Bei einer falschen Antwort rückt das Wort einen Stapel zurück; in Stapel 1 bleibt es dort. Anschließend wird es hinter die anderen verfügbaren Wörter einsortiert und in einer späteren Runde erneut vorgelegt. In den Stapeln 2, 3 und 4 können sich jeweils höchstens zehn Wörter befinden.
 
 ## Datenspeicherung
 
