@@ -1,0 +1,554 @@
+const STORAGE_KEY = "wortweise-progress-v1";
+const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
+const STACK_CAPACITY = 10;
+const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
+const STACKS = [
+  { name: "Neu", description: "Noch offen" },
+  { name: "Stapel 2", description: "Wiederholen" },
+  { name: "Stapel 3", description: "Festigen" },
+  { name: "Stapel 4", description: "Sichern" },
+  { name: "Gelernt", description: "Geschafft" },
+];
+
+const elements = {
+  stackList: document.querySelector("#stack-list"),
+  totalCount: document.querySelector("#total-count"),
+  progressCaption: document.querySelector("#progress-caption"),
+  currentStackLabel: document.querySelector("#current-stack-label"),
+  wordPrompt: document.querySelector("#word-prompt"),
+  wordHint: document.querySelector("#word-hint"),
+  answerInput: document.querySelector("#answer-input"),
+  answerForm: document.querySelector("#answer-form"),
+  checkButton: document.querySelector("#check-button"),
+  listenButton: document.querySelector("#listen-button"),
+  correctionCard: document.querySelector("#correction-card"),
+  submittedWord: document.querySelector("#submitted-word"),
+  correctWord: document.querySelector("#correct-word"),
+  voiceSelect: document.querySelector("#voice-select"),
+  rateSlider: document.querySelector("#rate-slider"),
+  rateValue: document.querySelector("#rate-value"),
+  speechNote: document.querySelector("#speech-note"),
+  feedback: document.querySelector("#feedback"),
+  saveStatus: document.querySelector("#save-status"),
+  wordFile: document.querySelector("#word-file"),
+  wordList: document.querySelector("#word-list"),
+  wordEntryForm: document.querySelector("#word-entry-form"),
+  wordOverviewToggle: document.querySelector("#word-overview-toggle"),
+  wordOverview: document.querySelector("#word-overview"),
+  wordOverviewCount: document.querySelector("#word-overview-count"),
+  wordOverviewList: document.querySelector("#word-overview-list"),
+  exportButton: document.querySelector("#export-button"),
+  backupFile: document.querySelector("#backup-file"),
+  backupMessage: document.querySelector("#backup-message"),
+};
+
+let words = loadProgress();
+let speechSettings = loadSpeechSettings();
+let currentWordId = null;
+let feedbackTimer;
+
+function loadProgress() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error("Ungültiges Datenformat.");
+    return parsed.filter(isValidWord);
+  } catch (error) {
+    console.error("Der gespeicherte Lernstand konnte nicht gelesen werden.", error);
+    elements.saveStatus.textContent = "Lernstand konnte nicht geladen werden";
+    return [];
+  }
+}
+
+function isValidWord(word) {
+  return word
+    && typeof word.id === "string"
+    && typeof word.text === "string"
+    && word.text.trim().length > 0
+    && Number.isInteger(word.stack)
+    && word.stack >= 0
+    && word.stack <= 4;
+}
+
+function loadSpeechSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SPEECH_SETTINGS_KEY));
+    if (!saved || typeof saved !== "object") return { ...DEFAULT_SPEECH_SETTINGS };
+    const rate = Number(saved.rate);
+    return {
+      voiceURI: typeof saved.voiceURI === "string" ? saved.voiceURI : "",
+      rate: Number.isFinite(rate) ? Math.min(1.2, Math.max(0.7, rate)) : DEFAULT_SPEECH_SETTINGS.rate,
+    };
+  } catch (error) {
+    console.error("Die Spracheinstellungen konnten nicht geladen werden.", error);
+    return { ...DEFAULT_SPEECH_SETTINGS };
+  }
+}
+
+function saveSpeechSettings() {
+  try {
+    localStorage.setItem(SPEECH_SETTINGS_KEY, JSON.stringify(speechSettings));
+  } catch (error) {
+    console.error("Die Spracheinstellungen konnten nicht gespeichert werden.", error);
+    elements.saveStatus.textContent = "Einstellungen konnten nicht gespeichert werden";
+  }
+}
+
+function updateRateLabel() {
+  elements.rateValue.textContent = `${speechSettings.rate.toLocaleString("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}×`;
+}
+
+function refreshVoiceOptions() {
+  if (!("speechSynthesis" in window)) {
+    elements.voiceSelect.disabled = true;
+    elements.rateSlider.disabled = true;
+    elements.speechNote.textContent = "Dieser Browser unterstützt keine Sprachausgabe.";
+    return;
+  }
+
+  const voices = window.speechSynthesis.getVoices()
+    .filter((voice) => voice.lang.toLocaleLowerCase("de-DE").startsWith("de"))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+
+  elements.voiceSelect.replaceChildren(new Option("Automatisch (Deutsch)", ""));
+  if (speechSettings.voiceURI && voices.length === 0) {
+    elements.voiceSelect.add(new Option("Gespeicherte Stimme wird geladen …", speechSettings.voiceURI));
+  }
+  voices.forEach((voice) => {
+    elements.voiceSelect.add(new Option(`${voice.name} (${voice.lang})`, voice.voiceURI));
+  });
+
+  if (speechSettings.voiceURI && voices.length > 0
+    && !voices.some((voice) => voice.voiceURI === speechSettings.voiceURI)) {
+    speechSettings.voiceURI = "";
+    saveSpeechSettings();
+  }
+  elements.voiceSelect.value = speechSettings.voiceURI;
+  elements.speechNote.textContent = voices.length
+    ? `${voices.length} deutsche ${voices.length === 1 ? "Stimme ist" : "Stimmen sind"} auf diesem Gerät verfügbar.`
+    : speechSettings.voiceURI
+      ? "Gespeicherte Stimme wird vom Browser geladen."
+      : "Keine deutsche Stimme gefunden. Es wird die Browser-Standardstimme verwendet.";
+}
+
+function isValidBackup(backup) {
+  if (backup.format !== "wortweise-backup"
+    || backup.version !== 1
+    || !Array.isArray(backup.words)
+    || !backup.words.every(isValidWord)) {
+    return false;
+  }
+
+  const ids = new Set(backup.words.map((word) => word.id));
+  if (ids.size !== backup.words.length) return false;
+
+  return [1, 2, 3].every((stack) =>
+    backup.words.filter((word) => word.stack === stack).length <= STACK_CAPACITY);
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+    elements.saveStatus.textContent = "Lokal gespeichert";
+  } catch (error) {
+    console.error("Der Lernstand konnte nicht gespeichert werden.", error);
+    elements.saveStatus.textContent = "Speichern fehlgeschlagen";
+  }
+}
+
+function getStackCounts() {
+  return STACKS.map((_, index) => words.filter((word) => word.stack === index).length);
+}
+
+function selectNextWord() {
+  const counts = getStackCounts();
+  for (let stack = 0; stack < 4; stack += 1) {
+    if (stack > 0 && counts[stack] === 0) continue;
+    if (stack < 3 && counts[stack + 1] >= STACK_CAPACITY) continue;
+    const candidate = words.find((word) => word.stack === stack);
+    if (candidate) return candidate;
+  }
+  return null;
+}
+
+function renderStacks() {
+  const counts = getStackCounts();
+  elements.stackList.replaceChildren();
+
+  STACKS.forEach((stack, index) => {
+    const card = document.createElement("div");
+    card.className = "stack-card";
+    if (currentWordId && words.find((word) => word.id === currentWordId)?.stack === index) {
+      card.classList.add("is-active");
+    }
+    if (index === 4) card.classList.add("is-learned");
+
+    const heading = document.createElement("div");
+    heading.className = "stack-card-top";
+    const name = document.createElement("span");
+    name.textContent = index === 0 ? "Stapel 1" : stack.name;
+    const description = document.createElement("span");
+    description.textContent = stack.description;
+    heading.append(name, description);
+
+    const count = document.createElement("div");
+    count.className = "stack-count";
+    count.textContent = String(counts[index]);
+    const capacity = document.createElement("div");
+    capacity.className = "stack-capacity";
+    capacity.textContent = index > 0 && index < 4 ? `von ${STACK_CAPACITY}` : "Wörter";
+
+    card.append(heading, count, capacity);
+    elements.stackList.append(card);
+  });
+
+  const learned = counts[4];
+  elements.totalCount.textContent = `${words.length} ${words.length === 1 ? "Wort" : "Wörter"}`;
+  elements.progressCaption.textContent = words.length
+    ? `${learned} von ${words.length} Wörtern gelernt`
+    : "Lade deine erste Wortliste und leg los.";
+  renderWordOverview();
+}
+
+function renderWordOverview() {
+  elements.wordOverviewList.replaceChildren();
+  elements.wordOverviewCount.textContent = `${words.length} ${words.length === 1 ? "Wort" : "Wörter"}`;
+
+  if (!words.length) {
+    const empty = document.createElement("li");
+    empty.className = "word-overview-empty";
+    empty.textContent = "Noch keine Wörter in deiner Liste.";
+    elements.wordOverviewList.append(empty);
+    return;
+  }
+
+  words.slice()
+    .sort((a, b) => a.stack - b.stack)
+    .forEach((word) => {
+      const item = document.createElement("li");
+      item.className = "word-overview-item";
+      const text = document.createElement("span");
+      text.textContent = word.text;
+      const label = document.createElement("span");
+      label.className = "word-stack-label";
+      label.textContent = word.stack === 4 ? "Gelernt" : `Stapel ${word.stack + 1}`;
+      item.append(text, label);
+      elements.wordOverviewList.append(item);
+    });
+}
+
+function renderStudy() {
+  const word = words.find((item) => item.id === currentWordId);
+  if (!word) {
+    const nextWord = selectNextWord();
+    currentWordId = nextWord?.id ?? null;
+  }
+
+  const current = words.find((item) => item.id === currentWordId);
+  if (!current) {
+    const counts = getStackCounts();
+    const allLearned = words.length > 0 && counts[4] === words.length;
+    elements.currentStackLabel.textContent = allLearned ? "Geschafft!" : "Stapel 1";
+    elements.wordPrompt.textContent = allLearned ? "Alle Wörter gelernt!" : "Deine Wörter warten schon.";
+    elements.wordHint.textContent = allLearned
+      ? "Großartig – du hast deine ganze Liste gemeistert."
+      : words.length
+        ? "Die nächsten Wörter sind bereit, sobald in den Lernstapeln Platz ist."
+        : "Lade eine Liste hoch oder füge Wörter ein.";
+    elements.answerInput.disabled = true;
+    elements.checkButton.disabled = true;
+    elements.listenButton.disabled = true;
+  } else {
+    elements.currentStackLabel.textContent = `Stapel ${current.stack + 1}`;
+    elements.wordPrompt.textContent = "Welches Wort hörst du?";
+    elements.wordHint.textContent = "Höre genau hin und schreibe das Wort auf.";
+    elements.answerInput.disabled = false;
+    elements.checkButton.disabled = false;
+    elements.listenButton.disabled = !("speechSynthesis" in window);
+  }
+
+  renderStacks();
+}
+
+function speakCurrentWord() {
+  const current = words.find((item) => item.id === currentWordId);
+  if (!current || !("speechSynthesis" in window)) return;
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(current.text);
+  const voice = window.speechSynthesis.getVoices()
+    .find((item) => item.voiceURI === speechSettings.voiceURI);
+  utterance.voice = voice || null;
+  utterance.lang = voice?.lang || "de-DE";
+  utterance.rate = speechSettings.rate;
+  window.speechSynthesis.speak(utterance);
+}
+
+function getSpellingDifferences(expected, actual) {
+  const expectedCharacters = Array.from(expected);
+  const actualCharacters = Array.from(actual);
+  const wrongExpected = new Set();
+  const wrongActual = new Set();
+
+  if (expectedCharacters.length * actualCharacters.length > 100000) {
+    expectedCharacters.forEach((_, index) => wrongExpected.add(index));
+    actualCharacters.forEach((_, index) => wrongActual.add(index));
+    return { expectedCharacters, actualCharacters, wrongExpected, wrongActual };
+  }
+
+  const distances = Array.from(
+    { length: expectedCharacters.length + 1 },
+    () => Array(actualCharacters.length + 1).fill(0),
+  );
+  for (let index = 0; index <= expectedCharacters.length; index += 1) {
+    distances[index][0] = index;
+  }
+  for (let index = 0; index <= actualCharacters.length; index += 1) {
+    distances[0][index] = index;
+  }
+
+  for (let expectedIndex = 1; expectedIndex <= expectedCharacters.length; expectedIndex += 1) {
+    for (let actualIndex = 1; actualIndex <= actualCharacters.length; actualIndex += 1) {
+      const substitutionCost = expectedCharacters[expectedIndex - 1] === actualCharacters[actualIndex - 1]
+        ? 0
+        : 1;
+      distances[expectedIndex][actualIndex] = Math.min(
+        distances[expectedIndex - 1][actualIndex] + 1,
+        distances[expectedIndex][actualIndex - 1] + 1,
+        distances[expectedIndex - 1][actualIndex - 1] + substitutionCost,
+      );
+    }
+  }
+
+  let expectedIndex = expectedCharacters.length;
+  let actualIndex = actualCharacters.length;
+  while (expectedIndex > 0 || actualIndex > 0) {
+    if (expectedIndex > 0 && actualIndex > 0
+      && expectedCharacters[expectedIndex - 1] === actualCharacters[actualIndex - 1]
+      && distances[expectedIndex][actualIndex] === distances[expectedIndex - 1][actualIndex - 1]) {
+      expectedIndex -= 1;
+      actualIndex -= 1;
+    } else if (expectedIndex > 0 && actualIndex > 0
+      && distances[expectedIndex][actualIndex] === distances[expectedIndex - 1][actualIndex - 1] + 1) {
+      wrongExpected.add(expectedIndex - 1);
+      wrongActual.add(actualIndex - 1);
+      expectedIndex -= 1;
+      actualIndex -= 1;
+    } else if (actualIndex > 0
+      && distances[expectedIndex][actualIndex] === distances[expectedIndex][actualIndex - 1] + 1) {
+      wrongActual.add(actualIndex - 1);
+      actualIndex -= 1;
+    } else {
+      wrongExpected.add(expectedIndex - 1);
+      expectedIndex -= 1;
+    }
+  }
+
+  return { expectedCharacters, actualCharacters, wrongExpected, wrongActual };
+}
+
+function renderMarkedWord(container, characters, wrongIndices) {
+  container.replaceChildren();
+  characters.forEach((character, index) => {
+    if (wrongIndices.has(index)) {
+      const mark = document.createElement("span");
+      mark.className = "spelling-error";
+      mark.textContent = character;
+      container.append(mark);
+    } else {
+      container.append(document.createTextNode(character));
+    }
+  });
+}
+
+function showSpellingCorrection(expected, actual) {
+  const differences = getSpellingDifferences(expected, actual);
+  renderMarkedWord(elements.submittedWord, differences.actualCharacters, differences.wrongActual);
+  renderMarkedWord(elements.correctWord, differences.expectedCharacters, differences.wrongExpected);
+  elements.correctionCard.hidden = false;
+}
+
+function hideSpellingCorrection() {
+  elements.correctionCard.hidden = true;
+}
+
+function setFeedback(message, isError = false) {
+  window.clearTimeout(feedbackTimer);
+  elements.feedback.textContent = message;
+  elements.feedback.classList.toggle("is-error", isError);
+  if (message) {
+    feedbackTimer = window.setTimeout(() => {
+      elements.feedback.textContent = "";
+      elements.feedback.classList.remove("is-error");
+    }, 3500);
+  }
+}
+
+function advanceToNextWord() {
+  currentWordId = null;
+  elements.answerInput.value = "";
+  renderStudy();
+  if (currentWordId) speakCurrentWord();
+  if (currentWordId) speakCurrentWord();
+  elements.answerInput.focus();
+}
+
+function addWords(text) {
+  const existing = new Set(words.map((word) => word.text.toLocaleLowerCase("de-DE")));
+  const additions = text
+    .split(/\r?\n/)
+    .map((word) => word.trim())
+    .filter((word) => {
+      const normalized = word.toLocaleLowerCase("de-DE");
+      if (!word || existing.has(normalized)) return false;
+      existing.add(normalized);
+      return true;
+    });
+
+  additions.forEach((text) => {
+    existing.add(text.toLocaleLowerCase("de-DE"));
+    words.push({ id: crypto.randomUUID(), text, stack: 0 });
+  });
+
+  if (additions.length) {
+    saveProgress();
+    renderStudy();
+    speakCurrentWord();
+  }
+
+  return additions.length;
+}
+
+elements.answerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const current = words.find((item) => item.id === currentWordId);
+  const answer = elements.answerInput.value.trim();
+  if (!current || !answer) {
+    setFeedback("Bitte schreibe zuerst ein Wort auf.", true);
+    return;
+  }
+
+  if (answer !== current.text) {
+    setFeedback("Noch nicht ganz. Das Wort bleibt in diesem Stapel.", true);
+    showSpellingCorrection(current.text, answer);
+    const currentIndex = words.indexOf(current);
+    words.splice(currentIndex, 1);
+    words.push(current);
+    saveProgress();
+    advanceToNextWord();
+    return;
+  }
+
+  hideSpellingCorrection();
+  if (current.stack < 4) {
+    const nextStackCount = words.filter((word) => word.stack === current.stack + 1).length;
+    if (current.stack < 3 && nextStackCount >= STACK_CAPACITY) {
+      setFeedback(`Richtig! Stapel ${current.stack + 2} ist gerade voll. Das Wort bleibt hier.`);
+      elements.answerInput.value = "";
+      return;
+    }
+    current.stack += 1;
+  }
+
+  setFeedback(current.stack === 4 ? "Richtig – dieses Wort sitzt!" : "Richtig! Das Wort rückt einen Stapel weiter.");
+  saveProgress();
+  advanceToNextWord();
+});
+
+elements.listenButton.addEventListener("click", speakCurrentWord);
+
+elements.wordOverviewToggle.addEventListener("click", () => {
+  const isExpanded = elements.wordOverviewToggle.getAttribute("aria-expanded") === "true";
+  elements.wordOverview.hidden = isExpanded;
+  elements.wordOverviewToggle.setAttribute("aria-expanded", String(!isExpanded));
+  elements.wordOverviewToggle.textContent = isExpanded ? "Wörter ansehen" : "Wörter verbergen";
+  renderWordOverview();
+});
+
+elements.voiceSelect.addEventListener("change", () => {
+  speechSettings.voiceURI = elements.voiceSelect.value;
+  saveSpeechSettings();
+});
+
+elements.rateSlider.value = String(speechSettings.rate);
+updateRateLabel();
+elements.rateSlider.addEventListener("input", () => {
+  speechSettings.rate = Number(elements.rateSlider.value);
+  updateRateLabel();
+  saveSpeechSettings();
+});
+
+refreshVoiceOptions();
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.addEventListener("voiceschanged", refreshVoiceOptions);
+}
+
+elements.wordEntryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const count = addWords(elements.wordList.value);
+  if (!count) {
+    setFeedback("Bitte gib mindestens ein neues Wort ein.", true);
+    return;
+  }
+  elements.wordList.value = "";
+  setFeedback(`${count} ${count === 1 ? "Wort wurde" : "Wörter wurden"} hinzugefügt.`);
+});
+
+elements.wordFile.addEventListener("change", async () => {
+  const [file] = elements.wordFile.files;
+  if (!file) return;
+  const count = addWords(await file.text());
+  setFeedback(
+    count ? `${count} ${count === 1 ? "Wort wurde" : "Wörter wurden"} hinzugefügt.`
+      : "Die Datei enthält keine neuen Wörter.",
+    count === 0,
+  );
+  elements.wordFile.value = "";
+});
+
+elements.exportButton.addEventListener("click", () => {
+  const backup = {
+    format: "wortweise-backup",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    words,
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "wortweise-sicherung.json";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  elements.backupMessage.textContent = "Deine Sicherung wurde heruntergeladen.";
+  elements.backupMessage.classList.remove("is-error");
+});
+
+elements.backupFile.addEventListener("change", async () => {
+  const [file] = elements.backupFile.files;
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (!isValidBackup(backup)) {
+      throw new Error("Die Datei hat nicht das erwartete Sicherungsformat.");
+    }
+    words = backup.words;
+    currentWordId = null;
+    saveProgress();
+    renderStudy();
+    speakCurrentWord();
+    elements.backupMessage.textContent = `${words.length} ${words.length === 1 ? "Wort wurde" : "Wörter wurden"} wiederhergestellt.`;
+    elements.backupMessage.classList.remove("is-error");
+  } catch (error) {
+    console.error("Die Sicherung konnte nicht importiert werden.", error);
+    elements.backupMessage.textContent = "Die Sicherung ist ungültig oder konnte nicht gelesen werden.";
+    elements.backupMessage.classList.add("is-error");
+  }
+  elements.backupFile.value = "";
+});
+
+renderStudy();

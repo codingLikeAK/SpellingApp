@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>Wortweise – Rechtschreibung üben</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Wortweise Startseite">
+          <span class="brand-mark" aria-hidden="true">W</span>
+          <span>wortweise</span>
+        </a>
+        <div class="save-status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="save-status">Lokal gespeichert</span>
+        </div>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">DEIN PERSÖNLICHES LERNSTUDIO</p>
+        <h1>Wörter, die <span>bleiben.</span></h1>
+        <p class="intro-copy">Hören, schreiben, sicher werden. In deinem Tempo und Schritt für Schritt.</p>
+      </section>
+
+      <section class="dashboard" aria-label="Lernfortschritt">
+        <div class="progress-heading">
+          <div>
+            <p class="section-label">DEINE LERNSTAPEL</p>
+            <p class="progress-caption" id="progress-caption">Lade deine erste Wortliste und leg los.</p>
+          </div>
+          <span class="total-count" id="total-count">0 Wörter</span>
+        </div>
+        <div class="stack-list" id="stack-list" aria-label="Wörter je Lernstapel"></div>
+      </section>
+
+      <section class="study-panel" aria-labelledby="study-heading">
+        <div class="study-header">
+          <div>
+            <p class="section-label">JETZT ÜBEN</p>
+            <h2 id="study-heading">Hör gut hin.</h2>
+          </div>
+          <span class="stack-pill" id="current-stack-label">Stapel 1</span>
+        </div>
+
+        <div class="study-content" id="study-content">
+          <div class="sound-orb" aria-hidden="true">
+            <span class="sound-wave"></span>
+            <span class="sound-wave"></span>
+            <span class="sound-wave"></span>
+          </div>
+          <p class="word-prompt" id="word-prompt">Deine Wörter warten schon.</p>
+          <p class="word-hint" id="word-hint">Lade eine Liste hoch oder füge Wörter ein.</p>
+          <button class="listen-button" id="listen-button" type="button" disabled>
+            <span aria-hidden="true">↻</span> Noch einmal anhören
+          </button>
+          <details class="speech-settings">
+            <summary>Stimme &amp; Sprechtempo</summary>
+            <div class="speech-options">
+              <label class="speech-setting" for="voice-select">
+                <span>Deutsche Stimme</span>
+                <select id="voice-select" aria-describedby="speech-note">
+                  <option value="">Automatisch (Deutsch)</option>
+                </select>
+              </label>
+              <label class="speech-setting" for="rate-slider">
+                <span class="rate-heading">Sprechtempo <output id="rate-value" for="rate-slider">0,90×</output></span>
+                <input id="rate-slider" type="range" min="0.7" max="1.2" step="0.05" value="0.9">
+              </label>
+            </div>
+            <p class="speech-note" id="speech-note">Stimmen werden vom Browser und Gerät bereitgestellt.</p>
+          </details>
+        </div>
+
+        <form class="answer-form" id="answer-form">
+          <label class="visually-hidden" for="answer-input">Gehörtes Wort schreiben</label>
+          <input id="answer-input" name="answer" type="text" autocomplete="off" autocapitalize="off"
+            spellcheck="false" placeholder="Schreibe das Wort hier …" disabled>
+          <button class="check-button" id="check-button" type="submit" disabled>
+            Prüfen <span aria-hidden="true">→</span>
+          </button>
+        </form>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+        <div class="correction-card" id="correction-card" hidden aria-live="polite">
+          <p class="correction-line">
+            <span class="correction-label">Deine Eingabe:</span>
+            <span id="submitted-word"></span>
+          </p>
+          <p class="correction-line">
+            <span class="correction-label">Richtige Schreibweise:</span>
+            <span id="correct-word"></span>
+          </p>
+        </div>
+      </section>
+
+      <section class="library-panel" aria-labelledby="library-heading">
+        <div class="library-heading">
+          <div>
+            <p class="section-label">DEINE WORTLISTE</p>
+            <h2 id="library-heading">Futter für den Kopf.</h2>
+          </div>
+          <div class="library-actions">
+            <button class="secondary-button" id="word-overview-toggle" type="button"
+              aria-expanded="false" aria-controls="word-overview">Wörter ansehen</button>
+            <label class="upload-button" for="word-file">
+              <span aria-hidden="true">↑</span> Datei laden
+            </label>
+            <input id="word-file" type="file" accept=".txt,.csv,text/plain,text/csv" hidden>
+          </div>
+        </div>
+        <p class="library-copy">Ein Wort pro Zeile. Neue Wörter werden deiner Liste hinzugefügt.</p>
+        <form class="word-entry-form" id="word-entry-form">
+          <label class="visually-hidden" for="word-list">Wörter hinzufügen</label>
+          <textarea id="word-list" rows="3" placeholder="Zum Beispiel:&#10;Abenteuer&#10;Schmetterling&#10;Rhythmus"></textarea>
+          <button class="add-button" type="submit">Wörter hinzufügen</button>
+        </form>
+
+        <div class="word-overview" id="word-overview" hidden>
+          <div class="word-overview-header">
+            <h3>Alle Wörter</h3>
+            <span id="word-overview-count"></span>
+          </div>
+          <ul class="word-overview-list" id="word-overview-list"></ul>
+        </div>
+
+        <details class="backup-details">
+          <summary>Sicherung &amp; Wiederherstellung</summary>
+          <p>Speichere deinen Lernstand als Datei oder ersetze ihn durch eine vorhandene Sicherung.</p>
+          <div class="backup-actions">
+            <button class="secondary-button" id="export-button" type="button">Sicherung herunterladen</button>
+            <label class="secondary-button" for="backup-file">Sicherung importieren</label>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p class="backup-message" id="backup-message" role="status" aria-live="polite"></p>
+        </details>
+      </section>
+
+      <footer>Dein Lernstand bleibt auf diesem Gerät. Du kannst jederzeit eine Sicherung herunterladen.</footer>
+    </main>
+  </body>
+</html>

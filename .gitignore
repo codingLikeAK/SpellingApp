@@ -1,0 +1,14 @@
+# Betriebssystemdateien
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor-Einstellungen
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Persönliche Lernstand-Sicherungen
+wortweise-sicherung*.json
