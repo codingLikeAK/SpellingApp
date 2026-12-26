@@ -1,0 +1,37 @@
+# Wortweise
+
+Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deutschen Rechtschreibung. Wörter werden vorgelesen, anschließend schreibt man sie aus dem Gehör auf. Der Lernfortschritt wird lokal gespeichert.
+
+## Starten
+
+Öffne `index.html` in einem aktuellen Browser. Installation, Build-Schritt und zusätzliche Pakete sind nicht erforderlich.
+
+## Funktionen
+
+- Wortlisten über eine `.txt`- oder `.csv`-Datei laden oder direkt einfügen. Es gilt: ein Wort pro Zeile.
+- Wörter werden beim Start einer Übung und nach dem Wechsel zum nächsten Wort automatisch vorgelesen. Über **Noch einmal anhören** lässt sich die Sprachausgabe wiederholen.
+- Unter **Stimme & Sprechtempo** können eine verfügbare deutsche Stimme und das Sprechtempo ausgewählt werden. Die Einstellungen werden lokal gespeichert. Welche Stimmen verfügbar sind, hängt vom Browser und Gerät ab.
+- Antworten werden exakt einschließlich Groß- und Kleinschreibung geprüft. Bei Fehlern zeigt die App die Eingabe und die richtige Schreibweise an; abweichende, zusätzliche oder fehlende Buchstaben werden rot markiert.
+- Mit **Wörter ansehen** kann die gesamte Wortliste samt aktuellem Lernstapel angezeigt werden.
+- Der Lernstand bleibt im lokalen Browserspeicher. Über **Sicherung & Wiederherstellung** kann er als JSON-Datei heruntergeladen und später wieder importiert werden. Ein Import ersetzt den aktuellen Lernstand.
+
+## Das Lernstapel-System
+
+1. **Stapel 1:** neue, noch nicht gelernte Wörter
+2. **Stapel 2:** erste Wiederholung
+3. **Stapel 3:** Festigung
+4. **Stapel 4:** letzte Lernstufe
+5. **Gelernt:** erfolgreich abgeschlossene Wörter
+
+Richtig geschriebene Wörter rücken jeweils einen Stapel weiter. Falsch geschriebene Wörter bleiben in ihrem Stapel und werden später erneut vorgelegt. In den Stapeln 2, 3 und 4 können sich jeweils höchstens zehn Wörter befinden.
+
+## Datenspeicherung
+
+Die Wortliste, der Lernfortschritt und die Spracheinstellungen werden lokal im Browser gespeichert. Die App benötigt dafür kein Benutzerkonto und keinen eigenen Server. Beim Löschen der Browserdaten kann der Lernstand verloren gehen; lade daher regelmäßig eine Sicherung herunter.
+
+## Projektdateien
+
+- `index.html` – Seitenstruktur und Oberfläche
+- `style.css` – Gestaltung und responsive Darstellung
+- `app.js` – Lernlogik, Sprachausgabe und lokale Speicherung
+- `.gitignore` – auszuschließende lokale Dateien
