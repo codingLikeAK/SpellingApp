@@ -1,18 +1,16 @@
 const STORAGE_KEY = "wortweise-progress-v1";
 const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
+const STACK_COUNT_KEY = "wortweise-stack-count-v1";
 const STACK_CAPACITY = 10;
+const DEFAULT_STACK_COUNT = 5;
+const MIN_STACK_COUNT = 3;
+const MAX_STACK_COUNT = 7;
 const ERROR_RETRY_DELAY = 2;
 const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
-const STACKS = [
-  { name: "Neu", description: "Noch offen" },
-  { name: "Stapel 2", description: "Wiederholen" },
-  { name: "Stapel 3", description: "Festigen" },
-  { name: "Stapel 4", description: "Sichern" },
-  { name: "Gelernt", description: "Geschafft" },
-];
-
 const elements = {
   stackList: document.querySelector("#stack-list"),
+  stackCountInput: document.querySelector("#stack-count-input"),
+  stackCountDefault: document.querySelector("#stack-count-default"),
   totalCount: document.querySelector("#total-count"),
   progressCaption: document.querySelector("#progress-caption"),
   currentStackLabel: document.querySelector("#current-stack-label"),
@@ -43,12 +41,82 @@ const elements = {
   backupMessage: document.querySelector("#backup-message"),
 };
 
+let stackCount = loadStackCount();
 let words = loadProgress();
 let speechSettings = loadSpeechSettings();
 let currentWordId = null;
 let feedbackTimer;
 let studyTurns = 0;
 const retryQueue = [];
+
+function loadStackCount() {
+  try {
+    const saved = Number(localStorage.getItem(STACK_COUNT_KEY));
+    return Number.isInteger(saved)
+      ? Math.min(MAX_STACK_COUNT, Math.max(MIN_STACK_COUNT, saved))
+      : DEFAULT_STACK_COUNT;
+  } catch (error) {
+    console.error("Die Stapelanzahl konnte nicht geladen werden.", error);
+    return DEFAULT_STACK_COUNT;
+  }
+}
+
+function saveStackCount() {
+  try {
+    localStorage.setItem(STACK_COUNT_KEY, String(stackCount));
+  } catch (error) {
+    console.error("Die Stapelanzahl konnte nicht gespeichert werden.", error);
+    elements.saveStatus.textContent = "Einstellungen konnten nicht gespeichert werden";
+  }
+}
+
+function setStackCount(nextCount) {
+  const parsedCount = Number(nextCount);
+  if (!Number.isInteger(parsedCount) || nextCount === "") {
+    elements.stackCountInput.value = String(stackCount);
+    return;
+  }
+  const normalized = Math.min(
+    MAX_STACK_COUNT,
+    Math.max(MIN_STACK_COUNT, parsedCount),
+  );
+  if (normalized === stackCount) {
+    elements.stackCountInput.value = String(stackCount);
+    return;
+  }
+
+  const previousCount = stackCount;
+  words.forEach((word) => {
+    if (word.stack === 0) return;
+    if (word.stack === previousCount - 1) {
+      word.stack = normalized - 1;
+      return;
+    }
+
+    const remapped = Math.round(
+      (word.stack * (normalized - 1)) / (previousCount - 1),
+    );
+    word.stack = Math.min(normalized - 1, Math.max(0, remapped));
+  });
+
+  stackCount = normalized;
+  elements.stackCountInput.value = String(stackCount);
+  saveStackCount();
+  saveProgress();
+  currentWordId = null;
+  retryQueue.length = 0;
+  studyTurns = 0;
+  renderStudy();
+  setFeedback(`${stackCount} Abfrage-Flächen aktiviert.`);
+}
+
+function getStacks() {
+  return Array.from({ length: stackCount }, (_, index) => {
+    if (index === 0) return { name: "Stapel 1", description: "Neu" };
+    if (index === stackCount - 1) return { name: "Gelernt", description: "Geschafft" };
+    return { name: `Stapel ${index + 1}`, description: "Wiederholen" };
+  });
+}
 
 function loadProgress() {
   try {
@@ -64,14 +132,14 @@ function loadProgress() {
   }
 }
 
-function isValidWord(word) {
+function isValidWord(word, maxStackCount = stackCount) {
   return word
     && typeof word.id === "string"
     && typeof word.text === "string"
     && word.text.trim().length > 0
     && Number.isInteger(word.stack)
     && word.stack >= 0
-    && word.stack <= 4;
+    && word.stack < maxStackCount;
 }
 
 function loadSpeechSettings() {
@@ -81,7 +149,7 @@ function loadSpeechSettings() {
     const rate = Number(saved.rate);
     return {
       voiceURI: typeof saved.voiceURI === "string" ? saved.voiceURI : "",
-      rate: Number.isFinite(rate) ? Math.min(1.2, Math.max(0.7, rate)) : DEFAULT_SPEECH_SETTINGS.rate,
+      rate: Number.isFinite(rate) ? Math.min(1.2, Math.max(0.5, rate)) : DEFAULT_SPEECH_SETTINGS.rate,
     };
   } catch (error) {
     console.error("Die Spracheinstellungen konnten nicht geladen werden.", error);
@@ -139,17 +207,25 @@ function refreshVoiceOptions() {
 }
 
 function isValidBackup(backup) {
+  const backupStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
   if (backup.format !== "wortweise-backup"
     || backup.version !== 1
     || !Array.isArray(backup.words)
-    || !backup.words.every(isValidWord)) {
+    || !backup.words.every((word) => isValidWord(word, backupStackCount))) {
     return false;
   }
 
   const ids = new Set(backup.words.map((word) => word.id));
   if (ids.size !== backup.words.length) return false;
 
-  return [1, 2, 3].every((stack) =>
+  if (backup.stackCount !== undefined
+    && (!Number.isInteger(backup.stackCount)
+      || backup.stackCount < MIN_STACK_COUNT
+      || backup.stackCount > MAX_STACK_COUNT)) {
+    return false;
+  }
+
+  return Array.from({ length: backupStackCount - 2 }, (_, index) => index + 1).every((stack) =>
     backup.words.filter((word) => word.stack === stack).length <= STACK_CAPACITY);
 }
 
@@ -164,7 +240,7 @@ function saveProgress() {
 }
 
 function getStackCounts() {
-  return STACKS.map((_, index) => words.filter((word) => word.stack === index).length);
+  return getStacks().map((_, index) => words.filter((word) => word.stack === index).length);
 }
 
 function selectNextWord() {
@@ -178,9 +254,9 @@ function selectNextWord() {
 
   const queuedIds = new Set(retryQueue.map((retry) => retry.id));
   const counts = getStackCounts();
-  for (let stack = 0; stack < 4; stack += 1) {
+  for (let stack = 0; stack < stackCount - 1; stack += 1) {
     if (stack > 0 && counts[stack] === 0) continue;
-    if (stack < 3 && counts[stack + 1] >= STACK_CAPACITY) continue;
+    if (stack < stackCount - 2 && counts[stack + 1] >= STACK_CAPACITY) continue;
     const candidate = words.find((word) => word.stack === stack && !queuedIds.has(word.id));
     if (candidate) return candidate;
   }
@@ -196,19 +272,21 @@ function selectNextWord() {
 function renderStacks() {
   const counts = getStackCounts();
   elements.stackList.replaceChildren();
+  elements.stackList.style.gridTemplateColumns = `repeat(${stackCount}, minmax(0, 1fr))`;
+  elements.stackCountInput.value = String(stackCount);
 
-  STACKS.forEach((stack, index) => {
+  getStacks().forEach((stack, index) => {
     const card = document.createElement("div");
     card.className = "stack-card";
     if (currentWordId && words.find((word) => word.id === currentWordId)?.stack === index) {
       card.classList.add("is-active");
     }
-    if (index === 4) card.classList.add("is-learned");
+    if (index === stackCount - 1) card.classList.add("is-learned");
 
     const heading = document.createElement("div");
     heading.className = "stack-card-top";
     const name = document.createElement("span");
-    name.textContent = index === 0 ? "Stapel 1" : stack.name;
+    name.textContent = stack.name;
     const description = document.createElement("span");
     description.textContent = stack.description;
     heading.append(name, description);
@@ -218,13 +296,13 @@ function renderStacks() {
     count.textContent = String(counts[index]);
     const capacity = document.createElement("div");
     capacity.className = "stack-capacity";
-    capacity.textContent = index > 0 && index < 4 ? `von ${STACK_CAPACITY}` : "Wörter";
+    capacity.textContent = index > 0 && index < stackCount - 1 ? `von ${STACK_CAPACITY}` : "Wörter";
 
     card.append(heading, count, capacity);
     elements.stackList.append(card);
   });
 
-  const learned = counts[4];
+  const learned = counts[stackCount - 1];
   elements.totalCount.textContent = `${words.length} ${words.length === 1 ? "Wort" : "Wörter"}`;
   elements.progressCaption.textContent = words.length
     ? `${learned} von ${words.length} Wörtern gelernt`
@@ -253,7 +331,7 @@ function renderWordOverview() {
       text.textContent = word.text;
       const label = document.createElement("span");
       label.className = "word-stack-label";
-      label.textContent = word.stack === 4 ? "Gelernt" : `Stapel ${word.stack + 1}`;
+      label.textContent = word.stack === stackCount - 1 ? "Gelernt" : `Stapel ${word.stack + 1}`;
       item.append(text, label);
       elements.wordOverviewList.append(item);
     });
@@ -269,7 +347,7 @@ function renderStudy() {
   const current = words.find((item) => item.id === currentWordId);
   if (!current) {
     const counts = getStackCounts();
-    const allLearned = words.length > 0 && counts[4] === words.length;
+    const allLearned = words.length > 0 && counts[stackCount - 1] === words.length;
     elements.currentStackLabel.textContent = allLearned ? "Geschafft!" : "Stapel 1";
     elements.wordPrompt.textContent = allLearned ? "Alle Wörter gelernt!" : "Deine Wörter warten schon.";
     elements.wordHint.textContent = allLearned
@@ -469,9 +547,9 @@ elements.answerForm.addEventListener("submit", (event) => {
   }
 
   hideSpellingCorrection();
-  if (current.stack < 4) {
+  if (current.stack < stackCount - 1) {
     const nextStackCount = words.filter((word) => word.stack === current.stack + 1).length;
-    if (current.stack < 3 && nextStackCount >= STACK_CAPACITY) {
+    if (current.stack < stackCount - 2 && nextStackCount >= STACK_CAPACITY) {
       setFeedback(`Richtig! Stapel ${current.stack + 2} ist gerade voll. Das Wort bleibt hier.`);
       elements.answerInput.value = "";
       return;
@@ -479,12 +557,20 @@ elements.answerForm.addEventListener("submit", (event) => {
     current.stack += 1;
   }
 
-  setFeedback(current.stack === 4 ? "Richtig – dieses Wort sitzt!" : "Richtig! Das Wort rückt einen Stapel weiter.");
+  setFeedback(current.stack === stackCount - 1 ? "Richtig – dieses Wort sitzt!" : "Richtig! Das Wort rückt einen Stapel weiter.");
   saveProgress();
   advanceToNextWord();
 });
 
 elements.listenButton.addEventListener("click", speakCurrentWord);
+
+elements.stackCountInput.addEventListener("change", () => {
+  setStackCount(elements.stackCountInput.value);
+});
+
+elements.stackCountDefault.addEventListener("click", () => {
+  setStackCount(DEFAULT_STACK_COUNT);
+});
 
 elements.wordOverviewToggle.addEventListener("click", () => {
   const isExpanded = elements.wordOverviewToggle.getAttribute("aria-expanded") === "true";
@@ -540,6 +626,7 @@ elements.exportButton.addEventListener("click", () => {
     format: "wortweise-backup",
     version: 1,
     exportedAt: new Date().toISOString(),
+    stackCount,
     words,
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -562,6 +649,8 @@ elements.backupFile.addEventListener("change", async () => {
       throw new Error("Die Datei hat nicht das erwartete Sicherungsformat.");
     }
     words = backup.words;
+    stackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
+    saveStackCount();
     currentWordId = null;
     studyTurns = 0;
     retryQueue.length = 0;

@@ -18,10 +18,10 @@ Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deut
 ## Das Lernstapel-System
 
 1. **Stapel 1:** neue, noch nicht gelernte Wörter
-2. **Stapel 2:** erste Wiederholung
-3. **Stapel 3:** Festigung
-4. **Stapel 4:** letzte Lernstufe
-5. **Gelernt:** erfolgreich abgeschlossene Wörter
+2. **Weitere Lernstapel:** Wiederholung und Festigung
+3. **Gelernt:** erfolgreich abgeschlossene Wörter
+
+Die Anzahl der Abfrage-Flächen kann auf einen Wert zwischen 3 und 7 eingestellt werden. Standardmäßig werden 5 Abfrage-Flächen verwendet. Beim Ändern werden vorhandene Wörter auf die neue Stapelstruktur übertragen. Eine Sicherung speichert zusätzlich die gewählte Stapelanzahl.
 
 Das System verbindet zwei Wiederholungsebenen: Die äußere Ebene sind die Lernstapel; die innere Ebene ist eine stapelunabhängige Wiederholungswarteschlange. Richtig geschriebene Wörter rücken jeweils einen Stapel weiter und werden dadurch gegenüber Wörtern in niedrigeren Stapeln seltener ausgewählt. Bei einer falschen Antwort rückt das Wort einen Stapel zurück; in Stapel 1 bleibt es dort. Zusätzlich wird es unabhängig von seinem Stapel nach zwei anderen Antworten bevorzugt erneut vorgelegt. Gibt es keine anderen verfügbaren Wörter, wird es früher wiederholt. In den Stapeln 2, 3 und 4 können sich jeweils höchstens zehn Wörter befinden.
 

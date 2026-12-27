@@ -35,6 +35,13 @@
           </div>
           <span class="total-count" id="total-count">0 Wörter</span>
         </div>
+        <div class="stack-settings">
+          <label for="stack-count-input">Anzahl der Abfrage-Flächen:</label>
+          <input id="stack-count-input" type="number" min="3" max="7" step="1" value="5"
+            inputmode="numeric" aria-describedby="stack-count-help">
+          <button class="secondary-button" id="stack-count-default" type="button">Standardwerte</button>
+          <span class="visually-hidden" id="stack-count-help">Mindestens 3, maximal 7 Abfrage-Flächen.</span>
+        </div>
         <div class="stack-list" id="stack-list" aria-label="Wörter je Lernstapel"></div>
       </section>
 
@@ -69,7 +76,7 @@
               </label>
               <label class="speech-setting" for="rate-slider">
                 <span class="rate-heading">Sprechtempo <output id="rate-value" for="rate-slider">0,90×</output></span>
-                <input id="rate-slider" type="range" min="0.7" max="1.2" step="0.05" value="0.9">
+                <input id="rate-slider" type="range" min="0.5" max="1.2" step="0.05" value="0.9">
               </label>
             </div>
             <p class="speech-note" id="speech-note">Stimmen werden vom Browser und Gerät bereitgestellt.</p>

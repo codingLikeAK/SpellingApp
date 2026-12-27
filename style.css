@@ -166,6 +166,26 @@ h1 span {
   font-size: 12px;
 }
 
+.stack-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -7px 0 16px;
+  color: #687269;
+  font-size: 11px;
+}
+
+.stack-settings input {
+  width: 58px;
+  height: 32px;
+  border: 1px solid #dde4da;
+  border-radius: 8px;
+  background: #fbfcfa;
+  color: var(--ink);
+  text-align: center;
+  font-weight: 700;
+}
+
 .total-count,
 .stack-pill {
   border-radius: 20px;
@@ -725,6 +745,10 @@ footer {
 
   .stack-list {
     gap: 5px;
+  }
+
+  .stack-settings {
+    flex-wrap: wrap;
   }
 
   .stack-card {
