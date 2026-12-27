@@ -9,6 +9,9 @@ Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deut
 ## Funktionen
 
 - Wortlisten über eine `.txt`- oder `.csv`-Datei laden oder direkt einfügen. Es gilt: ein Wort pro Zeile.
+- Mehrere Wortlisten anlegen und über das Dropdown unter **DEINE WORTLISTEN** auswählen. Beim direkten Einfügen legt ein optionaler Listenname eine neue Liste an; wird kein Name angegeben, werden die Wörter zur ausgewählten Liste hinzugefügt. Dateien erhalten ihren Dateinamen als Listenname.
+- Ausgewählte Wortlisten können über **Liste löschen** entfernt werden. Beim Löschen der letzten Liste wird automatisch eine leere Standardliste angelegt.
+- Unter **Wörter ansehen** können einzelne Wörter durch Anklicken ihres Textes korrigiert sowie über **Löschen** aus der ausgewählten Liste entfernt werden.
 - Wörter werden beim Start einer Übung und nach dem Wechsel zum nächsten Wort automatisch vorgelesen. Über **Noch einmal anhören** lässt sich die Sprachausgabe wiederholen.
 - Unter **Stimme & Sprechtempo** können eine verfügbare deutsche Stimme und das Sprechtempo ausgewählt werden. Die Einstellungen werden lokal gespeichert. Welche Stimmen verfügbar sind, hängt vom Browser und Gerät ab.
 - Antworten werden exakt einschließlich Groß- und Kleinschreibung geprüft. Bei Fehlern zeigt die App die Eingabe und die richtige Schreibweise an; abweichende, zusätzliche oder fehlende Buchstaben werden rot markiert.
@@ -27,7 +30,7 @@ Das System verbindet zwei Wiederholungsebenen: Die äußere Ebene sind die Lerns
 
 ## Datenspeicherung
 
-Die Wortliste, der Lernfortschritt und die Spracheinstellungen werden lokal im Browser gespeichert. Die App benötigt dafür kein Benutzerkonto und keinen eigenen Server. Beim Löschen der Browserdaten kann der Lernstand verloren gehen; lade daher regelmäßig eine Sicherung herunter.
+Alle Wortlisten, der Lernfortschritt und die Spracheinstellungen werden lokal im Browser gespeichert. Die App benötigt dafür kein Benutzerkonto und keinen eigenen Server. Beim Löschen der Browserdaten können alle Listen verloren gehen; lade daher regelmäßig eine Sicherung herunter. Eine Sicherung enthält alle angelegten Wortlisten sowie die ausgewählte Liste.
 
 ## Projektdateien
 

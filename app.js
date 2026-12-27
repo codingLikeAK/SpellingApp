@@ -1,4 +1,6 @@
 const STORAGE_KEY = "wortweise-progress-v1";
+const LISTS_KEY = "wortweise-word-lists-v1";
+const ACTIVE_LIST_KEY = "wortweise-active-list-v1";
 const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
 const STACK_COUNT_KEY = "wortweise-stack-count-v1";
 const STACK_CAPACITY = 10;
@@ -32,6 +34,9 @@ const elements = {
   wordFile: document.querySelector("#word-file"),
   wordList: document.querySelector("#word-list"),
   wordEntryForm: document.querySelector("#word-entry-form"),
+  wordListName: document.querySelector("#word-list-name"),
+  wordListSelect: document.querySelector("#word-list-select"),
+  deleteListButton: document.querySelector("#delete-list-button"),
   wordOverviewToggle: document.querySelector("#word-overview-toggle"),
   wordOverview: document.querySelector("#word-overview"),
   wordOverviewCount: document.querySelector("#word-overview-count"),
@@ -42,7 +47,9 @@ const elements = {
 };
 
 let stackCount = loadStackCount();
-let words = loadProgress();
+let lists = loadLists();
+let activeListId = loadActiveListId();
+let words = getActiveList()?.words ?? [];
 let speechSettings = loadSpeechSettings();
 let currentWordId = null;
 let feedbackTimer;
@@ -86,17 +93,19 @@ function setStackCount(nextCount) {
   }
 
   const previousCount = stackCount;
-  words.forEach((word) => {
-    if (word.stack === 0) return;
-    if (word.stack === previousCount - 1) {
-      word.stack = normalized - 1;
-      return;
-    }
+  lists.forEach((list) => {
+    list.words.forEach((word) => {
+      if (word.stack === 0) return;
+      if (word.stack === previousCount - 1) {
+        word.stack = normalized - 1;
+        return;
+      }
 
-    const remapped = Math.round(
-      (word.stack * (normalized - 1)) / (previousCount - 1),
-    );
-    word.stack = Math.min(normalized - 1, Math.max(0, remapped));
+      const remapped = Math.round(
+        (word.stack * (normalized - 1)) / (previousCount - 1),
+      );
+      word.stack = Math.min(normalized - 1, Math.max(0, remapped));
+    });
   });
 
   stackCount = normalized;
@@ -129,6 +138,53 @@ function loadProgress() {
     console.error("Der gespeicherte Lernstand konnte nicht gelesen werden.", error);
     elements.saveStatus.textContent = "Lernstand konnte nicht geladen werden";
     return [];
+  }
+}
+
+function loadLists() {
+  try {
+    const saved = localStorage.getItem(LISTS_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) {
+        const validLists = parsed.filter((list) =>
+          list
+          && typeof list.id === "string"
+          && typeof list.name === "string"
+          && Array.isArray(list.words)
+          && list.words.every((word) => isValidWord(word)));
+        if (validLists.length) return validLists;
+      }
+    }
+  } catch (error) {
+    console.error("Die Wortlisten konnten nicht geladen werden.", error);
+  }
+
+  const legacyWords = loadProgress();
+  return [{
+    id: crypto.randomUUID(),
+    name: "Meine Wortliste",
+    words: legacyWords,
+  }];
+}
+
+function loadActiveListId() {
+  const saved = localStorage.getItem(ACTIVE_LIST_KEY);
+  if (saved && lists.some((list) => list.id === saved)) return saved;
+  return lists[0]?.id ?? null;
+}
+
+function getActiveList() {
+  return lists.find((list) => list.id === activeListId) ?? lists[0] ?? null;
+}
+
+function saveLists() {
+  try {
+    localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
+    if (activeListId) localStorage.setItem(ACTIVE_LIST_KEY, activeListId);
+  } catch (error) {
+    console.error("Die Wortlisten konnten nicht gespeichert werden.", error);
+    elements.saveStatus.textContent = "Wortlisten konnten nicht gespeichert werden";
   }
 }
 
@@ -218,6 +274,21 @@ function isValidBackup(backup) {
   const ids = new Set(backup.words.map((word) => word.id));
   if (ids.size !== backup.words.length) return false;
 
+  if (backup.lists !== undefined) {
+    if (!Array.isArray(backup.lists) || !backup.lists.length) return false;
+    const listIds = new Set();
+    for (const list of backup.lists) {
+      if (!list
+        || typeof list.id !== "string"
+        || typeof list.name !== "string"
+        || !list.name.trim()
+        || !Array.isArray(list.words)
+        || !list.words.every((word) => isValidWord(word, backupStackCount))) return false;
+      if (listIds.has(list.id)) return false;
+      listIds.add(list.id);
+    }
+  }
+
   if (backup.stackCount !== undefined
     && (!Number.isInteger(backup.stackCount)
       || backup.stackCount < MIN_STACK_COUNT
@@ -225,13 +296,16 @@ function isValidBackup(backup) {
     return false;
   }
 
-  return Array.from({ length: backupStackCount - 2 }, (_, index) => index + 1).every((stack) =>
-    backup.words.filter((word) => word.stack === stack).length <= STACK_CAPACITY);
+  const listsToCheck = Array.isArray(backup.lists) ? backup.lists : [{ words: backup.words }];
+  return listsToCheck.every((list) =>
+    Array.from({ length: backupStackCount - 2 }, (_, index) => index + 1).every((stack) =>
+      list.words.filter((word) => word.stack === stack).length <= STACK_CAPACITY));
 }
 
 function saveProgress() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+    saveLists();
     elements.saveStatus.textContent = "Lokal gespeichert";
   } catch (error) {
     console.error("Der Lernstand konnte nicht gespeichert werden.", error);
@@ -307,7 +381,31 @@ function renderStacks() {
   elements.progressCaption.textContent = words.length
     ? `${learned} von ${words.length} Wörtern gelernt`
     : "Lade deine erste Wortliste und leg los.";
+  renderListPicker();
   renderWordOverview();
+}
+
+function renderListPicker() {
+  elements.wordListSelect.replaceChildren();
+  lists.forEach((list) => {
+    const option = new Option(`${list.name} (${list.words.length})`, list.id);
+    elements.wordListSelect.add(option);
+  });
+  elements.wordListSelect.value = activeListId;
+}
+
+function selectList(listId) {
+  if (!lists.some((list) => list.id === listId)) return;
+  activeListId = listId;
+  words = getActiveList().words;
+  currentWordId = null;
+  retryQueue.length = 0;
+  studyTurns = 0;
+  hideSpellingCorrection();
+  saveLists();
+  renderStudy();
+  if (currentWordId) speakCurrentWord();
+  setFeedback(`${getActiveList().name} ausgewählt.`);
 }
 
 function renderWordOverview() {
@@ -327,14 +425,127 @@ function renderWordOverview() {
     .forEach((word) => {
       const item = document.createElement("li");
       item.className = "word-overview-item";
-      const text = document.createElement("span");
-      text.textContent = word.text;
+
+      const textContainer = document.createElement("span");
+      textContainer.className = "word-overview-text";
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "word-edit-button";
+      editButton.textContent = word.text;
+      editButton.title = "Wort korrigieren";
+      editButton.addEventListener("click", () => startWordEdit(word, textContainer));
+
       const label = document.createElement("span");
       label.className = "word-stack-label";
       label.textContent = word.stack === stackCount - 1 ? "Gelernt" : `Stapel ${word.stack + 1}`;
-      item.append(text, label);
+
+      const actions = document.createElement("span");
+      actions.className = "word-overview-actions";
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "word-delete-button";
+      deleteButton.textContent = "Löschen";
+      deleteButton.setAttribute("aria-label", `${word.text} löschen`);
+      deleteButton.addEventListener("click", () => deleteWord(word.id));
+
+      textContainer.append(editButton);
+      actions.append(label, deleteButton);
+      item.append(textContainer, actions);
       elements.wordOverviewList.append(item);
     });
+}
+
+function startWordEdit(word, textContainer) {
+  const input = document.createElement("input");
+  input.className = "word-edit-input";
+  input.type = "text";
+  input.value = word.text;
+  input.setAttribute("aria-label", "Korrigiertes Wort");
+
+  const saveButton = document.createElement("button");
+  saveButton.type = "button";
+  saveButton.className = "word-edit-save";
+  saveButton.textContent = "Speichern";
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "word-edit-cancel";
+  cancelButton.textContent = "Abbrechen";
+
+  const finishEdit = (save) => {
+    if (!save) {
+      renderWordOverview();
+      return;
+    }
+
+    const corrected = input.value.trim();
+    if (!corrected) {
+      setFeedback("Das Wort darf nicht leer sein.", true);
+      input.focus();
+      return;
+    }
+
+    const duplicate = words.some((candidate) =>
+      candidate.id !== word.id
+      && candidate.text.toLocaleLowerCase("de-DE") === corrected.toLocaleLowerCase("de-DE"));
+    if (duplicate) {
+      setFeedback("Dieses Wort ist bereits in der Liste vorhanden.", true);
+      input.focus();
+      return;
+    }
+
+    word.text = corrected;
+    saveProgress();
+    renderStudy();
+    renderWordOverview();
+    setFeedback("Das Wort wurde korrigiert.");
+  };
+
+  saveButton.addEventListener("click", () => finishEdit(true));
+  cancelButton.addEventListener("click", () => finishEdit(false));
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") finishEdit(true);
+    if (event.key === "Escape") finishEdit(false);
+  });
+
+  textContainer.replaceChildren(input, saveButton, cancelButton);
+  input.focus();
+  input.select();
+}
+
+function deleteWord(wordId) {
+  const index = words.findIndex((word) => word.id === wordId);
+  if (index < 0) return;
+  const [deletedWord] = words.splice(index, 1);
+  retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
+  if (currentWordId === wordId) currentWordId = null;
+  saveProgress();
+  renderStudy();
+  renderWordOverview();
+  setFeedback(`${deletedWord.text} wurde gelöscht.`);
+}
+
+function deleteActiveList() {
+  const activeList = getActiveList();
+  if (!activeList) return;
+  if (!window.confirm(`Die Wortliste „${activeList.name}“ wirklich löschen?`)) return;
+
+  const index = lists.findIndex((list) => list.id === activeList.id);
+  lists.splice(index, 1);
+  if (!lists.length) {
+    const fallback = { id: crypto.randomUUID(), name: "Meine Wortliste", words: [] };
+    lists.push(fallback);
+  }
+  activeListId = lists[Math.min(index, lists.length - 1)].id;
+  words = getActiveList().words;
+  currentWordId = null;
+  retryQueue.length = 0;
+  studyTurns = 0;
+  hideSpellingCorrection();
+  saveLists();
+  saveProgress();
+  renderStudy();
+  setFeedback(`Die Wortliste „${activeList.name}“ wurde gelöscht.`);
 }
 
 function renderStudy() {
@@ -489,12 +700,30 @@ function advanceToNextWord() {
   elements.answerInput.value = "";
   renderStudy();
   if (currentWordId) speakCurrentWord();
-  if (currentWordId) speakCurrentWord();
   elements.answerInput.focus();
 }
 
-function addWords(text) {
-  const existing = new Set(words.map((word) => word.text.toLocaleLowerCase("de-DE")));
+function addWords(text, listName = "") {
+  const normalizedListName = listName.trim();
+  let targetList = getActiveList();
+
+  if (normalizedListName) {
+    const existingList = lists.find((list) =>
+      list.name.toLocaleLowerCase("de-DE") === normalizedListName.toLocaleLowerCase("de-DE"));
+    if (existingList) {
+      targetList = existingList;
+    } else {
+      targetList = { id: crypto.randomUUID(), name: normalizedListName, words: [] };
+      lists.push(targetList);
+    }
+  }
+
+  if (!targetList) {
+    targetList = { id: crypto.randomUUID(), name: "Meine Wortliste", words: [] };
+    lists.push(targetList);
+  }
+
+  const existing = new Set(targetList.words.map((word) => word.text.toLocaleLowerCase("de-DE")));
   const additions = text
     .split(/\r?\n/)
     .map((word) => word.trim())
@@ -507,10 +736,16 @@ function addWords(text) {
 
   additions.forEach((text) => {
     existing.add(text.toLocaleLowerCase("de-DE"));
-    words.push({ id: crypto.randomUUID(), text, stack: 0 });
+    targetList.words.push({ id: crypto.randomUUID(), text, stack: 0 });
   });
 
   if (additions.length) {
+    activeListId = targetList.id;
+    words = targetList.words;
+    currentWordId = null;
+    retryQueue.length = 0;
+    studyTurns = 0;
+    saveLists();
     saveProgress();
     renderStudy();
     speakCurrentWord();
@@ -572,6 +807,12 @@ elements.stackCountDefault.addEventListener("click", () => {
   setStackCount(DEFAULT_STACK_COUNT);
 });
 
+elements.wordListSelect.addEventListener("change", () => {
+  selectList(elements.wordListSelect.value);
+});
+
+elements.deleteListButton.addEventListener("click", deleteActiveList);
+
 elements.wordOverviewToggle.addEventListener("click", () => {
   const isExpanded = elements.wordOverviewToggle.getAttribute("aria-expanded") === "true";
   elements.wordOverview.hidden = isExpanded;
@@ -600,19 +841,21 @@ if ("speechSynthesis" in window) {
 
 elements.wordEntryForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const count = addWords(elements.wordList.value);
+  const count = addWords(elements.wordList.value, elements.wordListName.value);
   if (!count) {
     setFeedback("Bitte gib mindestens ein neues Wort ein.", true);
     return;
   }
   elements.wordList.value = "";
+  elements.wordListName.value = "";
   setFeedback(`${count} ${count === 1 ? "Wort wurde" : "Wörter wurden"} hinzugefügt.`);
 });
 
 elements.wordFile.addEventListener("change", async () => {
   const [file] = elements.wordFile.files;
   if (!file) return;
-  const count = addWords(await file.text());
+  const fileName = file.name.replace(/\.(txt|csv)$/i, "").trim();
+  const count = addWords(await file.text(), fileName || "Importierte Liste");
   setFeedback(
     count ? `${count} ${count === 1 ? "Wort wurde" : "Wörter wurden"} hinzugefügt.`
       : "Die Datei enthält keine neuen Wörter.",
@@ -627,6 +870,8 @@ elements.exportButton.addEventListener("click", () => {
     version: 1,
     exportedAt: new Date().toISOString(),
     stackCount,
+    activeListId,
+    lists,
     words,
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -648,8 +893,18 @@ elements.backupFile.addEventListener("change", async () => {
     if (!isValidBackup(backup)) {
       throw new Error("Die Datei hat nicht das erwartete Sicherungsformat.");
     }
-    words = backup.words;
     stackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
+    if (Array.isArray(backup.lists) && backup.lists.length) {
+      lists = backup.lists;
+      activeListId = backup.activeListId && backup.lists.some((list) => list.id === backup.activeListId)
+        ? backup.activeListId
+        : backup.lists[0].id;
+      words = getActiveList().words;
+    } else {
+      words = backup.words;
+      const activeList = getActiveList();
+      if (activeList) activeList.words = backup.words;
+    }
     saveStackCount();
     currentWordId = null;
     studyTurns = 0;

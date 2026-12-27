@@ -566,10 +566,63 @@ button:disabled {
   font-size: 11px;
 }
 
+.word-list-picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+}
+
+.word-list-picker label {
+  color: #687269;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.word-list-picker select {
+  flex: 1;
+  min-width: 120px;
+  min-height: 36px;
+  padding: 0 32px 0 10px;
+  border: 1px solid #e4e9e1;
+  border-radius: 9px;
+  background: #fbfcfa;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.danger-button {
+  color: #9b4439;
+}
+
 .word-entry-form {
   display: flex;
   align-items: stretch;
   gap: 9px;
+}
+
+.word-list-name-field {
+  display: flex;
+  width: 210px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  color: #687269;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.word-list-name-field input {
+  height: 38px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #e4e9e1;
+  border-radius: 9px;
+  background: #fbfcfa;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .word-entry-form textarea {
@@ -642,6 +695,75 @@ button:disabled {
 .word-overview-item > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.word-overview-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+
+.word-edit-button {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.word-edit-button:hover {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.word-edit-input {
+  width: min(220px, 100%);
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #89a98d;
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.word-edit-save,
+.word-edit-cancel,
+.word-delete-button {
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid #e4e9e1;
+  border-radius: 7px;
+  background: white;
+  color: #526055;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.word-edit-save {
+  border-color: #b9d0bb;
+  background: #edf5ec;
+  color: var(--green-dark);
+}
+
+.word-delete-button {
+  color: #9b4439;
+}
+
+.word-overview-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
 }
 
 .word-stack-label {
@@ -777,6 +899,32 @@ footer {
 
   .word-entry-form {
     flex-direction: column;
+  }
+
+  .word-list-picker {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .word-list-picker label {
+    width: 100%;
+  }
+
+  .word-list-picker select {
+    width: calc(100% - 105px);
+  }
+
+  .word-overview-item {
+    align-items: flex-start;
+  }
+
+  .word-overview-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .word-list-name-field {
+    width: 100%;
   }
 
   .library-heading {

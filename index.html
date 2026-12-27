@@ -107,7 +107,7 @@
       <section class="library-panel" aria-labelledby="library-heading">
         <div class="library-heading">
           <div>
-            <p class="section-label">DEINE WORTLISTE</p>
+            <p class="section-label">DEINE WORTLISTEN</p>
             <h2 id="library-heading">Futter für den Kopf.</h2>
           </div>
           <div class="library-actions">
@@ -119,8 +119,17 @@
             <input id="word-file" type="file" accept=".txt,.csv,text/plain,text/csv" hidden>
           </div>
         </div>
-        <p class="library-copy">Ein Wort pro Zeile. Neue Wörter werden deiner Liste hinzugefügt.</p>
+        <div class="word-list-picker" aria-label="Wortlisten auswählen">
+          <label for="word-list-select">Ausgewählte Wortliste</label>
+          <select id="word-list-select"></select>
+          <button class="secondary-button danger-button" id="delete-list-button" type="button">Liste löschen</button>
+        </div>
+        <p class="library-copy">Ein Wort pro Zeile. Mit einem Namen wird eine neue Wortliste angelegt; ohne Namen werden Wörter zur ausgewählten Liste hinzugefügt.</p>
         <form class="word-entry-form" id="word-entry-form">
+          <label class="word-list-name-field" for="word-list-name">
+            <span>Name der neuen Liste (optional)</span>
+            <input id="word-list-name" type="text" autocomplete="off" placeholder="Zum Beispiel: Schulfächer">
+          </label>
           <label class="visually-hidden" for="word-list">Wörter hinzufügen</label>
           <textarea id="word-list" rows="3" placeholder="Zum Beispiel:&#10;Abenteuer&#10;Schmetterling&#10;Rhythmus"></textarea>
           <button class="add-button" type="submit">Wörter hinzufügen</button>
