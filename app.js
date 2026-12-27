@@ -14,6 +14,11 @@ const elements = {
   stackList: document.querySelector("#stack-list"),
   stackCountInput: document.querySelector("#stack-count-input"),
   stackCountDefault: document.querySelector("#stack-count-default"),
+  stackDialog: document.querySelector("#stack-dialog"),
+  stackDialogClose: document.querySelector("#stack-dialog-close"),
+  stackDialogHeading: document.querySelector("#stack-dialog-heading"),
+  stackDialogCaption: document.querySelector("#stack-dialog-caption"),
+  stackDialogWords: document.querySelector("#stack-dialog-words"),
   totalCount: document.querySelector("#total-count"),
   progressCaption: document.querySelector("#progress-caption"),
   currentStackLabel: document.querySelector("#current-stack-label"),
@@ -126,10 +131,14 @@ function setStackCount(nextCount) {
         return;
       }
 
+      if (normalized > previousCount) {
+        return;
+      }
+
       const remapped = Math.round(
-        (word.stack * (normalized - 1)) / (previousCount - 1),
+        (word.stack * (normalized - 2)) / (previousCount - 2),
       );
-      word.stack = Math.min(normalized - 1, Math.max(0, remapped));
+      word.stack = Math.min(normalized - 2, Math.max(1, remapped));
     });
   });
 
@@ -146,8 +155,8 @@ function setStackCount(nextCount) {
 
 function getStacks() {
   return Array.from({ length: stackCount }, (_, index) => {
-    if (index === 0) return { name: "Stapel 1", description: "Neu" };
-    if (index === stackCount - 1) return { name: "Gelernt", description: "Geschafft" };
+    if (index === 0) return { name: "Vorrat", description: "Neue Wörter" };
+    if (index === stackCount - 1) return { name: "Tresor", description: "Gelernt" };
     return { name: `Stapel ${index + 1}`, description: "Wiederholen" };
   });
 }
@@ -375,8 +384,11 @@ function renderStacks() {
   elements.stackCountInput.value = String(stackCount);
 
   getStacks().forEach((stack, index) => {
-    const card = document.createElement("div");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = "stack-card";
+    card.setAttribute("aria-label", `${stack.name}: ${counts[index]} Wörter. Wortliste ansehen.`);
+    card.addEventListener("click", () => openStackWords(index));
     if (currentWordId && words.find((word) => word.id === currentWordId)?.stack === index) {
       card.classList.add("is-active");
     }
@@ -404,10 +416,39 @@ function renderStacks() {
   const learned = counts[stackCount - 1];
   elements.totalCount.textContent = `${words.length} ${words.length === 1 ? "Wort" : "Wörter"}`;
   elements.progressCaption.textContent = words.length
-    ? `${learned} von ${words.length} Wörtern gelernt`
+    ? `${learned} von ${words.length} Wörtern im Tresor`
     : "Lade deine erste Wortliste und leg los.";
   renderListPicker();
   renderWordOverview();
+}
+
+function openStackWords(stackIndex) {
+  const stack = getStacks()[stackIndex];
+  if (!stack) return;
+
+  const stackWords = words
+    .filter((word) => word.stack === stackIndex)
+    .slice()
+    .sort((a, b) => a.text.localeCompare(b.text, "de"));
+
+  elements.stackDialogHeading.textContent = stack.name;
+  elements.stackDialogCaption.textContent = `${stackWords.length} ${stackWords.length === 1 ? "Wort" : "Wörter"} in diesem Stapel`;
+  elements.stackDialogWords.replaceChildren();
+
+  if (!stackWords.length) {
+    const empty = document.createElement("li");
+    empty.className = "stack-dialog-empty";
+    empty.textContent = "In diesem Stapel liegen noch keine Wörter.";
+    elements.stackDialogWords.append(empty);
+  } else {
+    stackWords.forEach((word) => {
+      const item = document.createElement("li");
+      item.textContent = word.text;
+      elements.stackDialogWords.append(item);
+    });
+  }
+
+  elements.stackDialog.showModal();
 }
 
 function renderListPicker() {
@@ -462,7 +503,7 @@ function renderWordOverview() {
 
       const label = document.createElement("span");
       label.className = "word-stack-label";
-      label.textContent = word.stack === stackCount - 1 ? "Gelernt" : `Stapel ${word.stack + 1}`;
+      label.textContent = getStacks()[word.stack].name;
 
       const actions = document.createElement("span");
       actions.className = "word-overview-actions";
@@ -584,8 +625,8 @@ function renderStudy() {
   if (!current) {
     const counts = getStackCounts();
     const allLearned = words.length > 0 && counts[stackCount - 1] === words.length;
-    elements.currentStackLabel.textContent = allLearned ? "Geschafft!" : "Stapel 1";
-    elements.wordPrompt.textContent = allLearned ? "Alle Wörter gelernt!" : "Deine Wörter warten schon.";
+    elements.currentStackLabel.textContent = allLearned ? "Tresor" : "Vorrat";
+    elements.wordPrompt.textContent = allLearned ? "Alle Wörter im Tresor!" : "Deine Wörter warten schon.";
     elements.wordHint.textContent = allLearned
       ? "Großartig – du hast deine ganze Liste gemeistert."
       : words.length
@@ -790,12 +831,11 @@ elements.answerForm.addEventListener("submit", (event) => {
   studyTurns += 1;
 
   if (answer !== current.text) {
-    if (current.stack > 0) {
-      current.stack -= 1;
-      setFeedback(`Noch nicht ganz. Das Wort rückt zurück in Stapel ${current.stack + 1} und wird unabhängig vom Stapel erneut vorgelegt.`, true);
-    } else {
-      setFeedback("Noch nicht ganz. Das Wort bleibt in Stapel 1 und wird unabhängig vom Stapel erneut vorgelegt.", true);
-    }
+    const stackName = getStacks()[current.stack].name;
+    const location = current.stack === 0 ? "im Vorrat"
+      : current.stack === stackCount - 1 ? "im Tresor"
+        : `in ${stackName}`;
+    setFeedback(`Noch nicht ganz. Das Wort bleibt ${location} und wird unabhängig vom Stapel erneut vorgelegt.`, true);
     retryQueue.push({ id: current.id, dueTurn: studyTurns + ERROR_RETRY_DELAY });
     showSpellingCorrection(current.text, answer);
     const currentIndex = words.indexOf(current);
@@ -811,7 +851,7 @@ elements.answerForm.addEventListener("submit", (event) => {
     const nextStackCount = words.filter((word) => word.stack === current.stack + 1).length;
     if (current.stack < stackCount - 2 && nextStackCount >= STACK_CAPACITY) {
       setFeedback(`Richtig! Stapel ${current.stack + 2} ist gerade voll. Das Wort bleibt hier.`);
-      elements.answerInput.value = "";
+      advanceToNextWord();
       return;
     }
     current.stack += 1;
@@ -824,12 +864,35 @@ elements.answerForm.addEventListener("submit", (event) => {
 
 elements.listenButton.addEventListener("click", speakCurrentWord);
 
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowUp"
+    || event.repeat
+    || event.altKey
+    || event.ctrlKey
+    || event.metaKey
+    || event.shiftKey
+    || !currentWordId
+    || !("speechSynthesis" in window)) return;
+
+  const target = event.target;
+  if (target instanceof HTMLElement
+    && target !== elements.answerInput
+    && (target.isContentEditable || target.closest("input, textarea, select"))) return;
+
+  event.preventDefault();
+  speakCurrentWord();
+});
+
 elements.stackCountInput.addEventListener("change", () => {
   setStackCount(elements.stackCountInput.value);
 });
 
 elements.stackCountDefault.addEventListener("click", () => {
   setStackCount(DEFAULT_STACK_COUNT);
+});
+
+elements.stackDialogClose.addEventListener("click", () => {
+  elements.stackDialog.close();
 });
 
 elements.wordListSelect.addEventListener("change", () => {

@@ -51,13 +51,27 @@
         <div class="stack-list" id="stack-list" aria-label="Wörter je Lernstapel"></div>
       </section>
 
+      <dialog class="stack-dialog" id="stack-dialog" aria-labelledby="stack-dialog-heading">
+        <div class="stack-dialog-content">
+          <div class="stack-dialog-header">
+            <div>
+              <p class="section-label">WORTSTAPEL</p>
+              <h2 id="stack-dialog-heading">Vorrat</h2>
+            </div>
+            <button class="stack-dialog-close" id="stack-dialog-close" type="button" aria-label="Fenster schließen">×</button>
+          </div>
+          <p class="stack-dialog-caption" id="stack-dialog-caption"></p>
+          <ul class="stack-dialog-words" id="stack-dialog-words"></ul>
+        </div>
+      </dialog>
+
       <section class="study-panel" aria-labelledby="study-heading">
         <div class="study-header">
           <div>
             <p class="section-label">JETZT ÜBEN</p>
             <h2 id="study-heading">Hör gut hin.</h2>
           </div>
-          <span class="stack-pill" id="current-stack-label">Stapel 1</span>
+          <span class="stack-pill" id="current-stack-label">Vorrat</span>
         </div>
 
         <div class="study-content" id="study-content">
