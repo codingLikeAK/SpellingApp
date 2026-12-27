@@ -13,6 +13,18 @@
   --paper: #fff;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #edf2ec;
+  --muted: #a6b0a7;
+  --green: #83ad8b;
+  --green-dark: #a4c9aa;
+  --line: #354138;
+  --paper: #202720;
+  color: var(--ink);
+  background: #151915;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -23,6 +35,12 @@ body {
   background:
     radial-gradient(ellipse at 12% 3%, rgba(211, 226, 205, .37), transparent 27rem),
     #f5f6f2;
+}
+
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 12% 3%, rgba(69, 94, 72, .24), transparent 27rem),
+    #151915;
 }
 
 button,
@@ -91,6 +109,32 @@ summary:focus-visible,
   gap: 8px;
   color: #687269;
   font-size: 12px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid #e4e9e1;
+  border-radius: 999px;
+  background: white;
+  color: #526055;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.theme-icon {
+  font-size: 15px;
+  line-height: 1;
 }
 
 .status-dot {
@@ -832,6 +876,79 @@ footer {
   text-align: center;
 }
 
+:root[data-theme="dark"] .dashboard,
+:root[data-theme="dark"] .study-panel,
+:root[data-theme="dark"] .library-panel,
+:root[data-theme="dark"] .theme-toggle,
+:root[data-theme="dark"] .stack-card,
+:root[data-theme="dark"] .listen-button,
+:root[data-theme="dark"] .word-overview,
+:root[data-theme="dark"] .word-edit-input,
+:root[data-theme="dark"] .word-edit-save,
+:root[data-theme="dark"] .word-edit-cancel,
+:root[data-theme="dark"] .word-delete-button {
+  border-color: #354138;
+  background: #202720;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .stack-card.is-active {
+  border-color: #607b64;
+  background: #283629;
+}
+
+:root[data-theme="dark"] .stack-card.is-learned {
+  background: #252d25;
+}
+
+:root[data-theme="dark"] .total-count,
+:root[data-theme="dark"] .stack-pill,
+:root[data-theme="dark"] .word-stack-label,
+:root[data-theme="dark"] .word-list-button,
+:root[data-theme="dark"] .speech-settings,
+:root[data-theme="dark"] .speech-setting select,
+:root[data-theme="dark"] .stack-settings input,
+:root[data-theme="dark"] .answer-form input,
+:root[data-theme="dark"] .word-entry-form textarea,
+:root[data-theme="dark"] .word-list-name-field input,
+:root[data-theme="dark"] .word-list-picker select,
+:root[data-theme="dark"] .secondary-button,
+:root[data-theme="dark"] .upload-button {
+  border-color: #354138;
+  background: #252d25;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .sound-orb,
+:root[data-theme="dark"] .word-overview-header,
+:root[data-theme="dark"] .word-overview-item,
+:root[data-theme="dark"] .backup-details,
+:root[data-theme="dark"] .answer-form {
+  border-color: #354138;
+}
+
+:root[data-theme="dark"] .sound-orb,
+:root[data-theme="dark"] .correction-card {
+  background: #252d25;
+}
+
+:root[data-theme="dark"] .save-status,
+:root[data-theme="dark"] .progress-caption,
+:root[data-theme="dark"] .stack-capacity,
+:root[data-theme="dark"] .word-hint,
+:root[data-theme="dark"] .library-copy,
+:root[data-theme="dark"] .speech-setting,
+:root[data-theme="dark"] .speech-note,
+:root[data-theme="dark"] .word-list-name-field,
+:root[data-theme="dark"] .word-list-picker label,
+:root[data-theme="dark"] footer {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .theme-toggle {
+  color: #bcd1be;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -846,6 +963,18 @@ footer {
   .app-shell {
     width: min(100% - 28px, 440px);
     padding-top: 19px;
+  }
+
+  .topbar-actions {
+    gap: 7px;
+  }
+
+  .save-status {
+    max-width: 95px;
+  }
+
+  .theme-label {
+    display: none;
   }
 
   .intro {

@@ -3,6 +3,7 @@ const LISTS_KEY = "wortweise-word-lists-v1";
 const ACTIVE_LIST_KEY = "wortweise-active-list-v1";
 const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
 const STACK_COUNT_KEY = "wortweise-stack-count-v1";
+const THEME_KEY = "wortweise-theme-v1";
 const STACK_CAPACITY = 10;
 const DEFAULT_STACK_COUNT = 5;
 const MIN_STACK_COUNT = 3;
@@ -37,6 +38,7 @@ const elements = {
   wordListName: document.querySelector("#word-list-name"),
   wordListSelect: document.querySelector("#word-list-select"),
   deleteListButton: document.querySelector("#delete-list-button"),
+  themeToggle: document.querySelector("#theme-toggle"),
   wordOverviewToggle: document.querySelector("#word-overview-toggle"),
   wordOverview: document.querySelector("#word-overview"),
   wordOverviewCount: document.querySelector("#word-overview-count"),
@@ -55,6 +57,29 @@ let currentWordId = null;
 let feedbackTimer;
 let studyTurns = 0;
 const retryQueue = [];
+
+function loadTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch (error) {
+    console.error("Das Theme konnte nicht geladen werden.", error);
+  }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = theme;
+  elements.themeToggle.setAttribute("aria-pressed", String(isDark));
+  elements.themeToggle.setAttribute("aria-label", isDark ? "Light Mode einschalten" : "Dark Mode einschalten");
+  elements.themeToggle.querySelector(".theme-icon").textContent = isDark ? "☀" : "☾";
+  elements.themeToggle.querySelector(".theme-label").textContent = isDark ? "Light" : "Dark";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#151915" : "#f5f6f2");
+}
+
+let theme = loadTheme();
+applyTheme(theme);
 
 function loadStackCount() {
   try {
@@ -812,6 +837,16 @@ elements.wordListSelect.addEventListener("change", () => {
 });
 
 elements.deleteListButton.addEventListener("click", deleteActiveList);
+
+elements.themeToggle.addEventListener("click", () => {
+  theme = theme === "dark" ? "light" : "dark";
+  applyTheme(theme);
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.error("Das Theme konnte nicht gespeichert werden.", error);
+  }
+});
 
 elements.wordOverviewToggle.addEventListener("click", () => {
   const isExpanded = elements.wordOverviewToggle.getAttribute("aria-expanded") === "true";
