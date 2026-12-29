@@ -62,6 +62,7 @@ let words = getActiveList()?.words ?? [];
 let speechSettings = loadSpeechSettings();
 let currentWordId = null;
 let feedbackTimer;
+let speechStartTimer = null;
 let studyTurns = 0;
 const retryQueue = [];
 
@@ -660,14 +661,29 @@ function speakCurrentWord() {
   const current = words.find((item) => item.id === currentWordId);
   if (!current || !("speechSynthesis" in window)) return;
 
-  window.speechSynthesis.cancel();
+  const synthesis = window.speechSynthesis;
+  const waitForCancellation = synthesis.speaking || synthesis.pending || speechStartTimer !== null;
+  if (speechStartTimer !== null) {
+    window.clearTimeout(speechStartTimer);
+    speechStartTimer = null;
+  }
+  if (synthesis.speaking || synthesis.pending) synthesis.cancel();
+
   const utterance = new SpeechSynthesisUtterance(current.text);
-  const voice = window.speechSynthesis.getVoices()
+  const voice = synthesis.getVoices()
     .find((item) => item.voiceURI === speechSettings.voiceURI);
   utterance.voice = voice || null;
   utterance.lang = voice?.lang || "de-DE";
   utterance.rate = speechSettings.rate;
-  window.speechSynthesis.speak(utterance);
+
+  if (waitForCancellation) {
+    speechStartTimer = window.setTimeout(() => {
+      speechStartTimer = null;
+      synthesis.speak(utterance);
+    }, 100);
+  } else {
+    synthesis.speak(utterance);
+  }
 }
 
 function getSpellingDifferences(expected, actual) {
