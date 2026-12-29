@@ -7,7 +7,8 @@ const THEME_KEY = "wortweise-theme-v1";
 const STACK_CAPACITY = 10;
 const DEFAULT_STACK_COUNT = 5;
 const MIN_STACK_COUNT = 3;
-const MAX_STACK_COUNT = 7;
+const MAX_STACK_COUNT = 5;
+const LEGACY_MAX_STACK_COUNT = 7;
 const ERROR_RETRY_DELAY = 2;
 const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
 const elements = {
@@ -53,6 +54,7 @@ const elements = {
   backupMessage: document.querySelector("#backup-message"),
 };
 
+let savedStackCount = DEFAULT_STACK_COUNT;
 let stackCount = loadStackCount();
 let lists = loadLists();
 let activeListId = loadActiveListId();
@@ -88,10 +90,12 @@ applyTheme(theme);
 
 function loadStackCount() {
   try {
-    const saved = Number(localStorage.getItem(STACK_COUNT_KEY));
-    return Number.isInteger(saved)
-      ? Math.min(MAX_STACK_COUNT, Math.max(MIN_STACK_COUNT, saved))
-      : DEFAULT_STACK_COUNT;
+    const stored = localStorage.getItem(STACK_COUNT_KEY);
+    if (stored === null) return DEFAULT_STACK_COUNT;
+    const saved = Number(stored);
+    if (!Number.isInteger(saved)) return DEFAULT_STACK_COUNT;
+    savedStackCount = Math.min(LEGACY_MAX_STACK_COUNT, Math.max(MIN_STACK_COUNT, saved));
+    return Math.min(MAX_STACK_COUNT, Math.max(MIN_STACK_COUNT, saved));
   } catch (error) {
     console.error("Die Stapelanzahl konnte nicht geladen werden.", error);
     return DEFAULT_STACK_COUNT;
@@ -125,20 +129,7 @@ function setStackCount(nextCount) {
   const previousCount = stackCount;
   lists.forEach((list) => {
     list.words.forEach((word) => {
-      if (word.stack === 0) return;
-      if (word.stack === previousCount - 1) {
-        word.stack = normalized - 1;
-        return;
-      }
-
-      if (normalized > previousCount) {
-        return;
-      }
-
-      const remapped = Math.round(
-        (word.stack * (normalized - 2)) / (previousCount - 2),
-      );
-      word.stack = Math.min(normalized - 2, Math.max(1, remapped));
+      word.stack = remapStackIndex(word.stack, previousCount, normalized);
     });
   });
 
@@ -150,7 +141,16 @@ function setStackCount(nextCount) {
   retryQueue.length = 0;
   studyTurns = 0;
   renderStudy();
-  setFeedback(`${stackCount} Abfrage-Flächen aktiviert.`);
+  setFeedback(`${stackCount} Ablageflächen aktiviert.`);
+}
+
+function remapStackIndex(stackIndex, previousCount, nextCount) {
+  if (stackIndex === 0) return 0;
+  if (stackIndex === previousCount - 1) return nextCount - 1;
+  if (nextCount > previousCount) return stackIndex;
+
+  const remapped = Math.round((stackIndex * (nextCount - 2)) / (previousCount - 2));
+  return Math.min(nextCount - 2, Math.max(1, remapped));
 }
 
 function getStacks() {
@@ -167,7 +167,12 @@ function loadProgress() {
     if (!saved) return [];
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed)) throw new Error("Ungültiges Datenformat.");
-    return parsed.filter(isValidWord);
+    return parsed
+      .filter((word) => isValidWord(word, savedStackCount))
+      .map((word) => ({
+        ...word,
+        stack: remapStackIndex(word.stack, savedStackCount, stackCount),
+      }));
   } catch (error) {
     console.error("Der gespeicherte Lernstand konnte nicht gelesen werden.", error);
     elements.saveStatus.textContent = "Lernstand konnte nicht geladen werden";
@@ -186,8 +191,16 @@ function loadLists() {
           && typeof list.id === "string"
           && typeof list.name === "string"
           && Array.isArray(list.words)
-          && list.words.every((word) => isValidWord(word)));
-        if (validLists.length) return validLists;
+          && list.words.every((word) => isValidWord(word, savedStackCount)));
+        if (validLists.length) {
+          return validLists.map((list) => ({
+            ...list,
+            words: list.words.map((word) => ({
+              ...word,
+              stack: remapStackIndex(word.stack, savedStackCount, stackCount),
+            })),
+          }));
+        }
       }
     }
   } catch (error) {
@@ -298,7 +311,10 @@ function refreshVoiceOptions() {
 
 function isValidBackup(backup) {
   const backupStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
-  if (backup.format !== "wortweise-backup"
+  if (!Number.isInteger(backupStackCount)
+    || backupStackCount < MIN_STACK_COUNT
+    || backupStackCount > LEGACY_MAX_STACK_COUNT
+    || backup.format !== "wortweise-backup"
     || backup.version !== 1
     || !Array.isArray(backup.words)
     || !backup.words.every((word) => isValidWord(word, backupStackCount))) {
@@ -321,13 +337,6 @@ function isValidBackup(backup) {
       if (listIds.has(list.id)) return false;
       listIds.add(list.id);
     }
-  }
-
-  if (backup.stackCount !== undefined
-    && (!Number.isInteger(backup.stackCount)
-      || backup.stackCount < MIN_STACK_COUNT
-      || backup.stackCount > MAX_STACK_COUNT)) {
-    return false;
   }
 
   const listsToCheck = Array.isArray(backup.lists) ? backup.lists : [{ words: backup.words }];
@@ -991,17 +1000,27 @@ elements.backupFile.addEventListener("change", async () => {
     if (!isValidBackup(backup)) {
       throw new Error("Die Datei hat nicht das erwartete Sicherungsformat.");
     }
-    stackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
+    const importedStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
+    stackCount = Math.min(MAX_STACK_COUNT, importedStackCount);
     if (Array.isArray(backup.lists) && backup.lists.length) {
-      lists = backup.lists;
+      lists = backup.lists.map((list) => ({
+        ...list,
+        words: list.words.map((word) => ({
+          ...word,
+          stack: remapStackIndex(word.stack, importedStackCount, stackCount),
+        })),
+      }));
       activeListId = backup.activeListId && backup.lists.some((list) => list.id === backup.activeListId)
         ? backup.activeListId
-        : backup.lists[0].id;
+        : lists[0].id;
       words = getActiveList().words;
     } else {
-      words = backup.words;
+      words = backup.words.map((word) => ({
+        ...word,
+        stack: remapStackIndex(word.stack, importedStackCount, stackCount),
+      }));
       const activeList = getActiveList();
-      if (activeList) activeList.words = backup.words;
+      if (activeList) activeList.words = words;
     }
     saveStackCount();
     currentWordId = null;
@@ -1019,5 +1038,10 @@ elements.backupFile.addEventListener("change", async () => {
   }
   elements.backupFile.value = "";
 });
+
+if (savedStackCount > stackCount) {
+  saveStackCount();
+  saveLists();
+}
 
 renderStudy();
