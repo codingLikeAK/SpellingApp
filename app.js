@@ -887,7 +887,16 @@ elements.answerForm.addEventListener("submit", (event) => {
   advanceToNextWord();
 });
 
-elements.listenButton.addEventListener("click", speakCurrentWord);
+elements.listenButton.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse" && document.activeElement === elements.answerInput) {
+    event.preventDefault();
+  }
+});
+
+elements.listenButton.addEventListener("click", () => {
+  elements.answerInput.focus({ preventScroll: true });
+  speakCurrentWord();
+});
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "ArrowUp"
