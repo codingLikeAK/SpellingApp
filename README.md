@@ -1,6 +1,6 @@
-# Wortweise
+# Worttrainer
 
-Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deutschen Rechtschreibung. Wörter werden vorgelesen, anschließend schreibt man sie aus dem Gehör auf. Der Lernfortschritt wird lokal gespeichert.
+Worttrainer ist eine kleine, direkt im Browser nutzbare Lern-App zum Üben der deutschen Rechtschreibung. Wörter werden vorgelesen, anschließend schreibt man sie aus dem Gehör auf. Der Lernfortschritt wird lokal gespeichert.
 
 ## Starten
 
@@ -11,12 +11,11 @@ Wortweise ist eine kleine, direkt im Browser nutzbare LernApp zum Üben der deut
 - Wortlisten über eine `.txt`- oder `.csv`-Datei laden oder direkt einfügen. Es gilt: ein Wort pro Zeile.
 - Mehrere Wortlisten anlegen und über das Dropdown unter **DEINE WORTLISTEN** auswählen. Beim direkten Einfügen legt ein optionaler Listenname eine neue Liste an; wird kein Name angegeben, werden die Wörter zur ausgewählten Liste hinzugefügt. Dateien erhalten ihren Dateinamen als Listenname.
 - Ausgewählte Wortlisten können über **Liste löschen** entfernt werden. Beim Löschen der letzten Liste wird automatisch eine leere Standardliste angelegt.
-- Unter **Wörter ansehen** können einzelne Wörter durch Anklicken ihres Textes korrigiert sowie über **Löschen** aus der ausgewählten Liste entfernt werden.
+- Unter **Wörter ansehen** wird die gesamte Wortliste samt Lernstapel angezeigt. Einzelne Wörter lassen sich durch Anklicken ihres Textes korrigieren oder über **Löschen** aus der ausgewählten Liste entfernen.
 - Über den Umschalter in der Kopfzeile kann zwischen hellem und dunklem Design gewechselt werden. Auswahl wird lokal gespeichert.
-- Wörter werden beim Start einer Übung und nach dem Wechsel zum nächsten Wort automatisch vorgelesen. Über **Noch einmal anhören** oder die **Pfeil-nach-oben-Taste** lässt sich die Sprachausgabe wiederholen.
+- Wörter werden beim Start einer Übung und nach dem Wechsel zum nächsten Wort automatisch vorgelesen. Über den Audiobutton mit den drei Balken oder die **Pfeil-nach-oben-Taste** lässt sich die Sprachausgabe wiederholen.
 - Unter **Stimme & Sprechtempo** können eine verfügbare deutsche Stimme und das Sprechtempo ausgewählt werden. Die Einstellungen werden lokal gespeichert. Welche Stimmen verfügbar sind, hängt vom Browser und Gerät ab.
 - Antworten werden exakt einschließlich Groß- und Kleinschreibung geprüft. Bei Fehlern zeigt die App die Eingabe und die richtige Schreibweise an; abweichende, zusätzliche oder fehlende Buchstaben werden rot markiert.
-- Mit **Wörter ansehen** kann die gesamte Wortliste samt aktuellem Lernstapel angezeigt werden.
 - Ein Klick auf einen Lernstapel öffnet ein Fenster mit allen darin enthaltenen Wörtern.
 - Der Lernstand bleibt im lokalen Browserspeicher. Über **Sicherung & Wiederherstellung** kann er als JSON-Datei heruntergeladen und später wieder importiert werden. Ein Import ersetzt den aktuellen Lernstand.
 

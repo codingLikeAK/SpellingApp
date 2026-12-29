@@ -82,6 +82,10 @@ summary:focus-visible,
   justify-content: space-between;
 }
 
+.topbar {
+  margin-bottom: 16px;
+}
+
 .brand {
   justify-content: flex-start;
   gap: 10px;
@@ -145,12 +149,6 @@ summary:focus-visible,
   box-shadow: 0 0 0 3px #e1efe2;
 }
 
-.intro {
-  padding: 57px 0 30px;
-  text-align: center;
-}
-
-.eyebrow,
 .section-label {
   margin: 0;
   color: var(--muted);
@@ -159,32 +157,13 @@ summary:focus-visible,
   letter-spacing: 1.55px;
 }
 
-h1,
 h2,
 p {
   margin-top: 0;
 }
 
-h1,
 h2 {
   font-family: "Segoe UI", sans-serif;
-}
-
-h1 {
-  margin: 11px 0 8px;
-  font-size: clamp(35px, 7vw, 48px);
-  font-weight: 700;
-  letter-spacing: -2.5px;
-}
-
-h1 span {
-  color: var(--green);
-}
-
-.intro-copy {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
 }
 
 .dashboard,
@@ -388,14 +367,6 @@ h1 span {
   padding: 22px 24px 17px;
 }
 
-.study-header h2,
-.library-heading h2 {
-  margin: 5px 0 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -.7px;
-}
-
 .study-content {
   display: flex;
   min-height: 209px;
@@ -413,10 +384,25 @@ h1 span {
   align-items: center;
   justify-content: center;
   gap: 4px;
+  padding: 0;
   margin-bottom: 13px;
   border: 1px solid #e2ece0;
   border-radius: 50%;
   background: #f3f7f0;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.sound-orb:not(:disabled):hover {
+  background: #edf4ea;
+  border-color: #63856a;
+  box-shadow: 0 6px 16px rgba(99, 133, 106, .18);
+  transform: translateY(-2px) scale(1.03);
+}
+
+.sound-orb:disabled {
+  cursor: default;
+  opacity: .65;
 }
 
 .sound-wave {
@@ -446,27 +432,6 @@ h1 span {
   margin: 5px 0 12px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.listen-button {
-  padding: 8px 12px;
-  border: 1px solid #e7ebe4;
-  border-radius: 8px;
-  background: white;
-  color: #435347;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-  transition: background .2s;
-}
-
-.listen-button:hover:not(:disabled) {
-  background: #f5f8f3;
-}
-
-.listen-button span {
-  margin-right: 5px;
-  font-size: 14px;
 }
 
 .speech-settings {
@@ -702,7 +667,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 12px;
+  margin: 12px 0 12px;
 }
 
 .word-list-picker label {
@@ -972,7 +937,6 @@ footer {
 :root[data-theme="dark"] .stack-dialog,
 :root[data-theme="dark"] .stack-dialog-words,
 :root[data-theme="dark"] .stack-dialog-close,
-:root[data-theme="dark"] .listen-button,
 :root[data-theme="dark"] .word-overview,
 :root[data-theme="dark"] .word-edit-input,
 :root[data-theme="dark"] .word-edit-save,
@@ -1004,7 +968,6 @@ footer {
 :root[data-theme="dark"] .total-count,
 :root[data-theme="dark"] .stack-pill,
 :root[data-theme="dark"] .word-stack-label,
-:root[data-theme="dark"] .word-list-button,
 :root[data-theme="dark"] .speech-settings,
 :root[data-theme="dark"] .speech-setting select,
 :root[data-theme="dark"] .stack-settings input,
@@ -1030,6 +993,12 @@ footer {
 :root[data-theme="dark"] .sound-orb,
 :root[data-theme="dark"] .correction-card {
   background: #252d25;
+}
+
+:root[data-theme="dark"] .sound-orb:not(:disabled):hover {
+  background: #303a30;
+  border-color: #607b64;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .28);
 }
 
 :root[data-theme="dark"] .save-status,
@@ -1075,16 +1044,6 @@ footer {
 
   .theme-label {
     display: none;
-  }
-
-  .intro {
-    padding: 44px 0 24px;
-  }
-
-  .intro-copy {
-    max-width: 300px;
-    margin: 0 auto;
-    line-height: 1.55;
   }
 
   .dashboard,

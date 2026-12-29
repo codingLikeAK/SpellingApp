@@ -26,7 +26,6 @@
           </button>
         </div>
       </header>
-      <p></p>
 
       <section class="dashboard" aria-label="Lernfortschritt">
         <div class="progress-heading">
@@ -60,25 +59,20 @@
         </div>
       </dialog>
 
-      <section class="study-panel" aria-labelledby="study-heading">
+      <section class="study-panel" aria-label="Hör gut zu">
         <div class="study-header">
-          <div>
-            <p class="section-label">HÖR GUT ZU</p>
-          </div>
+          <p class="section-label">HÖR GUT ZU</p>
           <span class="stack-pill" id="current-stack-label">Vorrat</span>
         </div>
 
         <div class="study-content" id="study-content">
-          <div class="sound-orb" aria-hidden="true">
+          <button class="sound-orb" id="listen-button" type="button" aria-label="Aktuelles Wort vorlesen" title="Aktuelles Wort vorlesen" disabled>
             <span class="sound-wave"></span>
             <span class="sound-wave"></span>
             <span class="sound-wave"></span>
-          </div>
+          </button>
           <p class="word-prompt" id="word-prompt">Deine Wörter warten schon.</p>
           <p class="word-hint" id="word-hint">Lade eine Liste hoch oder füge Wörter ein.</p>
-          <button class="listen-button" id="listen-button" type="button" disabled>
-            <span aria-hidden="true">↻</span> Noch einmal anhören
-          </button>
           <details class="speech-settings">
             <summary>Stimme &amp; Sprechtempo</summary>
             <div class="speech-options">
@@ -118,12 +112,9 @@
         </div>
       </section>
 
-      <section class="library-panel" aria-labelledby="library-heading">
+      <section class="library-panel" aria-label="Deine Wortlisten">
         <div class="library-heading">
-          <div>
-            <p class="section-label">DEINE WORTLISTEN</p>
-            <h2 id="library-heading">Futter für den Kopf.</h2>
-          </div>
+          <p class="section-label">DEINE WORTLISTEN</p>
           <div class="library-actions">
             <button class="secondary-button" id="word-overview-toggle" type="button"
               aria-expanded="false" aria-controls="word-overview">Wörter ansehen</button>
