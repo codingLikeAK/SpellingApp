@@ -13,6 +13,7 @@ const MIN_STACK_COUNT = 3;
 const MAX_STACK_COUNT = 5;
 const LEGACY_MAX_STACK_COUNT = 7;
 const ERROR_RETRY_DELAY = 2;
+const PROMOTION_COOLDOWN_DELAY = 2;
 const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
 const elements = {
   stackList: document.querySelector("#stack-list"),
@@ -70,6 +71,7 @@ let feedbackTimer;
 let speechStartTimer = null;
 let studyTurns = 0;
 const retryQueue = [];
+const promotionQueue = [];
 
 function loadTheme() {
   try {
@@ -183,6 +185,7 @@ function setStackCount(nextCount) {
   saveProgress();
   currentWordId = null;
   retryQueue.length = 0;
+  promotionQueue.length = 0;
   studyTurns = 0;
   renderStudy();
   setFeedback(`${stackCount} Ablageflächen aktiviert.`);
@@ -417,6 +420,12 @@ function selectNextWord() {
   const circulationCount = getCirculationCount();
   const canSelectRetry = (candidate) =>
     candidate && (candidate.stack !== 0 || circulationCount < circulationLimit);
+  const promotedIdsDue = new Set(
+    promotionQueue
+      .filter((promotion) => promotion.dueTurn <= studyTurns)
+      .map((promotion) => promotion.id),
+  );
+  const promotedIds = new Set(promotionQueue.map((promotion) => promotion.id));
 
   while (retryQueue.length) {
     const dueRetryIndex = retryQueue.findIndex((retry) => {
@@ -435,8 +444,18 @@ function selectNextWord() {
   for (let stack = 0; stack < stackCount - 1; stack += 1) {
     if (stack > 0 && counts[stack] === 0) continue;
     if (stack === 0 && circulationCount >= circulationLimit) continue;
-    const candidate = words.find((word) => word.stack === stack && !queuedIds.has(word.id));
-    if (candidate) return candidate;
+    const candidate = words.find((word) =>
+      word.stack === stack
+      && !queuedIds.has(word.id)
+      && (!promotedIds.has(word.id) || promotedIdsDue.has(word.id)));
+    if (candidate) {
+      promotionQueue.splice(
+        0,
+        promotionQueue.length,
+        ...promotionQueue.filter((promotion) => promotion.id !== candidate.id),
+      );
+      return candidate;
+    }
   }
 
   while (retryQueue.length) {
@@ -542,6 +561,7 @@ function selectList(listId) {
   words = getActiveList().words;
   currentWordId = null;
   retryQueue.length = 0;
+  promotionQueue.length = 0;
   studyTurns = 0;
   hideSpellingCorrection();
   saveLists();
@@ -660,6 +680,7 @@ function deleteWord(wordId) {
   if (index < 0) return;
   const [deletedWord] = words.splice(index, 1);
   retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
+  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
   if (currentWordId === wordId) currentWordId = null;
   saveProgress();
   renderStudy();
@@ -682,6 +703,7 @@ function deleteActiveList() {
   words = getActiveList().words;
   currentWordId = null;
   retryQueue.length = 0;
+  promotionQueue.length = 0;
   studyTurns = 0;
   hideSpellingCorrection();
   saveLists();
@@ -901,6 +923,7 @@ function addWords(text, listName = "") {
     words = targetList.words;
     currentWordId = null;
     retryQueue.length = 0;
+    promotionQueue.length = 0;
     studyTurns = 0;
     saveLists();
     saveProgress();
@@ -925,6 +948,11 @@ elements.answerForm.addEventListener("submit", (event) => {
     if (current.stack > 0) {
       current.stack -= 1;
     }
+    promotionQueue.splice(
+      0,
+      promotionQueue.length,
+      ...promotionQueue.filter((promotion) => promotion.id !== current.id),
+    );
     const stackName = getStacks()[current.stack].name;
     const location = current.stack === 0 ? "im Vorrat"
       : current.stack === stackCount - 1 ? "im Tresor"
@@ -948,6 +976,15 @@ elements.answerForm.addEventListener("submit", (event) => {
       return;
     }
     current.stack += 1;
+    promotionQueue.splice(
+      0,
+      promotionQueue.length,
+      ...promotionQueue.filter((promotion) => promotion.id !== current.id),
+    );
+    promotionQueue.push({
+      id: current.id,
+      dueTurn: studyTurns + PROMOTION_COOLDOWN_DELAY,
+    });
   }
 
   setFeedback(current.stack === stackCount - 1 ? "Richtig – dieses Wort sitzt!" : "Richtig! Das Wort rückt einen Stapel weiter.");
@@ -1130,6 +1167,7 @@ elements.backupFile.addEventListener("change", async () => {
     currentWordId = null;
     studyTurns = 0;
     retryQueue.length = 0;
+    promotionQueue.length = 0;
     saveProgress();
     renderStudy();
     speakCurrentWord();
