@@ -5,7 +5,7 @@ const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
 const STACK_COUNT_KEY = "wortweise-stack-count-v1";
 const CIRCULATION_LIMIT_KEY = "wortweise-circulation-limit-v1";
 const THEME_KEY = "wortweise-theme-v1";
-const DEFAULT_CIRCULATION_LIMIT = 20;
+const DEFAULT_CIRCULATION_LIMIT = 10;
 const MIN_CIRCULATION_LIMIT = 1;
 const MAX_CIRCULATION_LIMIT = 1000;
 const DEFAULT_STACK_COUNT = 5;
@@ -76,6 +76,20 @@ let speechStartTimer = null;
 let studyTurns = 0;
 const retryQueue = [];
 const promotionQueue = [];
+
+function clearStudyQueues() {
+  retryQueue.length = 0;
+  promotionQueue.length = 0;
+}
+
+function removeQueueEntries(wordId) {
+  retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
+  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
+}
+
+function removePromotionEntry(wordId) {
+  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
+}
 
 function loadTheme() {
   try {
@@ -188,8 +202,7 @@ function setStackCount(nextCount) {
   saveStackCount();
   saveProgress();
   currentWordId = null;
-  retryQueue.length = 0;
-  promotionQueue.length = 0;
+  clearStudyQueues();
   studyTurns = 0;
   renderStudy();
   setFeedback(`${stackCount} Ablageflächen aktiviert.`);
@@ -267,8 +280,12 @@ function loadLists() {
 }
 
 function loadActiveListId() {
-  const saved = localStorage.getItem(ACTIVE_LIST_KEY);
-  if (saved && lists.some((list) => list.id === saved)) return saved;
+  try {
+    const saved = localStorage.getItem(ACTIVE_LIST_KEY);
+    if (saved && lists.some((list) => list.id === saved)) return saved;
+  } catch (error) {
+    console.error("Die aktive Wortliste konnte nicht geladen werden.", error);
+  }
   return lists[0]?.id ?? null;
 }
 
@@ -280,9 +297,11 @@ function saveLists() {
   try {
     localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
     if (activeListId) localStorage.setItem(ACTIVE_LIST_KEY, activeListId);
+    return true;
   } catch (error) {
     console.error("Die Wortlisten konnten nicht gespeichert werden.", error);
     elements.saveStatus.textContent = "Wortlisten konnten nicht gespeichert werden";
+    return false;
   }
 }
 
@@ -362,13 +381,17 @@ function refreshVoiceOptions() {
 
 function isValidBackup(backup) {
   const backupStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
-  const backupCirculationLimit = backup.circulationLimit ?? MAX_CIRCULATION_LIMIT;
+  const hasCirculationLimit = backup.circulationLimit !== undefined;
+  const backupCirculationLimit = hasCirculationLimit
+    ? backup.circulationLimit
+    : DEFAULT_CIRCULATION_LIMIT;
   if (!Number.isInteger(backupStackCount)
     || backupStackCount < MIN_STACK_COUNT
     || backupStackCount > LEGACY_MAX_STACK_COUNT
-    || !Number.isInteger(backupCirculationLimit)
-    || backupCirculationLimit < MIN_CIRCULATION_LIMIT
-    || backupCirculationLimit > MAX_CIRCULATION_LIMIT
+    || (hasCirculationLimit
+      && (!Number.isInteger(backupCirculationLimit)
+        || backupCirculationLimit < MIN_CIRCULATION_LIMIT
+        || backupCirculationLimit > MAX_CIRCULATION_LIMIT))
     || backup.format !== "wortweise-backup"
     || backup.version !== 1
     || !Array.isArray(backup.words)
@@ -395,16 +418,23 @@ function isValidBackup(backup) {
   }
 
   const listsToCheck = Array.isArray(backup.lists) ? backup.lists : [{ words: backup.words }];
+  if (hasCirculationLimit) {
+    return listsToCheck.every((list) =>
+      list.words.filter((word) =>
+        word.stack > 0 && word.stack < backupStackCount - 1).length <= backupCirculationLimit);
+  }
+
   return listsToCheck.every((list) =>
-    list.words.filter((word) =>
-      word.stack > 0 && word.stack < backupStackCount - 1).length <= backupCirculationLimit);
+    Array.from({ length: backupStackCount - 2 }, (_, index) => index + 1).every((stack) =>
+      list.words.filter((word) => word.stack === stack).length <= 10));
 }
 
 function saveProgress() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
-    saveLists();
-    elements.saveStatus.textContent = "Lokal gespeichert";
+    if (saveLists()) {
+      elements.saveStatus.textContent = "Lokal gespeichert";
+    }
   } catch (error) {
     console.error("Der Lernstand konnte nicht gespeichert werden.", error);
     elements.saveStatus.textContent = "Speichern fehlgeschlagen";
@@ -453,11 +483,7 @@ function selectNextWord() {
       && !queuedIds.has(word.id)
       && (!promotedIds.has(word.id) || promotedIdsDue.has(word.id)));
     if (candidate) {
-      promotionQueue.splice(
-        0,
-        promotionQueue.length,
-        ...promotionQueue.filter((promotion) => promotion.id !== candidate.id),
-      );
+      removePromotionEntry(candidate.id);
       return candidate;
     }
   }
@@ -466,11 +492,7 @@ function selectNextWord() {
     const soleCandidate = words.find((word) =>
       word.stack > 0 && word.stack < stackCount - 1);
     if (soleCandidate) {
-      promotionQueue.splice(
-        0,
-        promotionQueue.length,
-        ...promotionQueue.filter((promotion) => promotion.id !== soleCandidate.id),
-      );
+      removePromotionEntry(soleCandidate.id);
       return soleCandidate;
     }
   }
@@ -593,8 +615,7 @@ function selectList(listId) {
   activeListId = listId;
   words = getActiveList().words;
   currentWordId = null;
-  retryQueue.length = 0;
-  promotionQueue.length = 0;
+  clearStudyQueues();
   studyTurns = 0;
   hideSpellingCorrection();
   saveLists();
@@ -713,8 +734,7 @@ function resetWordToStock(wordId, stackIndex) {
   if (!word || word.stack === 0) return;
 
   word.stack = 0;
-  retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
-  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
+  removeQueueEntries(wordId);
   if (currentWordId === wordId) {
     currentWordId = null;
   }
@@ -732,8 +752,7 @@ function deleteWord(wordId) {
   const index = words.findIndex((word) => word.id === wordId);
   if (index < 0) return;
   const [deletedWord] = words.splice(index, 1);
-  retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
-  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
+  removeQueueEntries(wordId);
   if (currentWordId === wordId) currentWordId = null;
   saveProgress();
   renderStudy();
@@ -752,8 +771,7 @@ function resetLearningProgress() {
 
   words = activeList.words;
   currentWordId = null;
-  retryQueue.length = 0;
-  promotionQueue.length = 0;
+  clearStudyQueues();
   studyTurns = 0;
   hideSpellingCorrection();
   hideCorrectAnswer();
@@ -779,8 +797,7 @@ function deleteActiveList() {
   activeListId = lists[Math.min(index, lists.length - 1)].id;
   words = getActiveList().words;
   currentWordId = null;
-  retryQueue.length = 0;
-  promotionQueue.length = 0;
+  clearStudyQueues();
   studyTurns = 0;
   hideSpellingCorrection();
   saveLists();
@@ -1013,8 +1030,7 @@ function addWords(text, listName = "") {
     activeListId = targetList.id;
     words = targetList.words;
     currentWordId = null;
-    retryQueue.length = 0;
-    promotionQueue.length = 0;
+    clearStudyQueues();
     studyTurns = 0;
     saveLists();
     saveProgress();
@@ -1040,11 +1056,7 @@ elements.answerForm.addEventListener("submit", (event) => {
     if (current.stack > 0) {
       current.stack -= 1;
     }
-    promotionQueue.splice(
-      0,
-      promotionQueue.length,
-      ...promotionQueue.filter((promotion) => promotion.id !== current.id),
-    );
+    removeQueueEntries(current.id);
     const stackName = getStacks()[current.stack].name;
     const location = current.stack === 0 ? "im Vorrat"
       : current.stack === stackCount - 1 ? "im Tresor"
@@ -1069,11 +1081,7 @@ elements.answerForm.addEventListener("submit", (event) => {
       return;
     }
     current.stack += 1;
-    promotionQueue.splice(
-      0,
-      promotionQueue.length,
-      ...promotionQueue.filter((promotion) => promotion.id !== current.id),
-    );
+    removePromotionEntry(current.id);
     promotionQueue.push({
       id: current.id,
       dueTurn: studyTurns + PROMOTION_COOLDOWN_DELAY,
@@ -1261,8 +1269,7 @@ elements.backupFile.addEventListener("change", async () => {
     saveCirculationLimit();
     currentWordId = null;
     studyTurns = 0;
-    retryQueue.length = 0;
-    promotionQueue.length = 0;
+    clearStudyQueues();
     saveProgress();
     renderStudy();
     speakCurrentWord();
