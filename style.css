@@ -908,9 +908,9 @@ button:disabled {
   border-top: 1px solid #eff1ed;
 }
 
-.backup-details summary {
+.backup-details h3 {
+  margin: 0;
   color: #465148;
-  cursor: pointer;
   font-size: 11px;
   font-weight: 600;
 }
@@ -1008,6 +1008,10 @@ footer {
 :root[data-theme="dark"] .backup-details,
 :root[data-theme="dark"] .answer-form {
   border-color: #354138;
+}
+
+:root[data-theme="dark"] .backup-details h3 {
+  color: var(--ink);
 }
 
 :root[data-theme="dark"] .sound-orb,

@@ -57,6 +57,7 @@ const elements = {
   wordOverviewCount: document.querySelector("#word-overview-count"),
   wordOverviewList: document.querySelector("#word-overview-list"),
   exportButton: document.querySelector("#export-button"),
+  resetProgressButton: document.querySelector("#reset-progress-button"),
   backupFile: document.querySelector("#backup-file"),
   backupMessage: document.querySelector("#backup-message"),
 };
@@ -691,6 +692,30 @@ function deleteWord(wordId) {
   setFeedback(`${deletedWord.text} wurde gelöscht.`);
 }
 
+function resetLearningProgress() {
+  const activeList = getActiveList();
+  if (!activeList) return;
+  if (!window.confirm(`Den Lernfortschritt der Wortliste „${activeList.name}“ wirklich zurücksetzen? Die Wörter bleiben erhalten.`)) return;
+
+  activeList.words.forEach((word) => {
+    word.stack = 0;
+  });
+
+  words = activeList.words;
+  currentWordId = null;
+  retryQueue.length = 0;
+  promotionQueue.length = 0;
+  studyTurns = 0;
+  hideSpellingCorrection();
+  hideCorrectAnswer();
+  saveProgress();
+  renderStudy();
+  renderWordOverview();
+  elements.backupMessage.textContent = `Der Lernfortschritt der Wortliste „${activeList.name}“ wurde zurückgesetzt.`;
+  elements.backupMessage.classList.remove("is-error");
+  setFeedback("Der Lernfortschritt wurde zurückgesetzt.");
+}
+
 function deleteActiveList() {
   const activeList = getActiveList();
   if (!activeList) return;
@@ -1064,6 +1089,7 @@ elements.wordListSelect.addEventListener("change", () => {
 });
 
 elements.deleteListButton.addEventListener("click", deleteActiveList);
+elements.resetProgressButton.addEventListener("click", resetLearningProgress);
 
 elements.themeToggle.addEventListener("click", () => {
   theme = theme === "dark" ? "light" : "dark";

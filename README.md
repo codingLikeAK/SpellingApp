@@ -17,7 +17,8 @@ Worttrainer ist eine kleine, direkt im Browser nutzbare Lern-App zum Üben der d
 - Unter **Stimme & Sprechtempo** können eine verfügbare deutsche Stimme und das Sprechtempo ausgewählt werden. Die Einstellungen werden lokal gespeichert. Welche Stimmen verfügbar sind, hängt vom Browser und Gerät ab.
 - Antworten werden exakt einschließlich Groß- und Kleinschreibung geprüft. Bei Fehlern zeigt die App die Eingabe und die richtige Schreibweise an; abweichende, zusätzliche oder fehlende Buchstaben werden rot markiert.
 - Ein Klick auf einen Lernstapel öffnet ein Fenster mit allen darin enthaltenen Wörtern.
-- Der Lernstand bleibt im lokalen Browserspeicher. Über **Sicherung & Wiederherstellung** kann er als JSON-Datei heruntergeladen und später wieder importiert werden. Ein Import ersetzt den aktuellen Lernstand.
+- Über **Sicherung, Wiederherstellung & Lernfortschritt** kann der Lernfortschritt der aktuell ausgewählten Wortliste zurückgesetzt werden. Die Wörter bleiben erhalten und wandern in den Vorrat.
+- Der Lernstand bleibt im lokalen Browserspeicher. Über **Sicherung, Wiederherstellung & Lernfortschritt** kann er als JSON-Datei heruntergeladen und später wieder importiert werden. Ein Import ersetzt den aktuellen Lernstand.
 
 ## Das Lernstapel-System
 
