@@ -3,8 +3,11 @@ const LISTS_KEY = "wortweise-word-lists-v1";
 const ACTIVE_LIST_KEY = "wortweise-active-list-v1";
 const SPEECH_SETTINGS_KEY = "wortweise-speech-settings-v1";
 const STACK_COUNT_KEY = "wortweise-stack-count-v1";
+const CIRCULATION_LIMIT_KEY = "wortweise-circulation-limit-v1";
 const THEME_KEY = "wortweise-theme-v1";
-const STACK_CAPACITY = 10;
+const DEFAULT_CIRCULATION_LIMIT = 20;
+const MIN_CIRCULATION_LIMIT = 1;
+const MAX_CIRCULATION_LIMIT = 1000;
 const DEFAULT_STACK_COUNT = 5;
 const MIN_STACK_COUNT = 3;
 const MAX_STACK_COUNT = 5;
@@ -14,6 +17,7 @@ const DEFAULT_SPEECH_SETTINGS = { voiceURI: "", rate: 0.9 };
 const elements = {
   stackList: document.querySelector("#stack-list"),
   stackCountInput: document.querySelector("#stack-count-input"),
+  circulationLimitInput: document.querySelector("#circulation-limit-input"),
   stackCountDefault: document.querySelector("#stack-count-default"),
   stackDialog: document.querySelector("#stack-dialog"),
   stackDialogClose: document.querySelector("#stack-dialog-close"),
@@ -56,6 +60,7 @@ const elements = {
 
 let savedStackCount = DEFAULT_STACK_COUNT;
 let stackCount = loadStackCount();
+let circulationLimit = loadCirculationLimit();
 let lists = loadLists();
 let activeListId = loadActiveListId();
 let words = getActiveList()?.words ?? [];
@@ -110,6 +115,44 @@ function saveStackCount() {
     console.error("Die Stapelanzahl konnte nicht gespeichert werden.", error);
     elements.saveStatus.textContent = "Einstellungen konnten nicht gespeichert werden";
   }
+}
+
+function loadCirculationLimit() {
+  try {
+    const stored = localStorage.getItem(CIRCULATION_LIMIT_KEY);
+    if (stored === null) return DEFAULT_CIRCULATION_LIMIT;
+    const saved = Number(stored);
+    if (!Number.isInteger(saved)) return DEFAULT_CIRCULATION_LIMIT;
+    return Math.min(MAX_CIRCULATION_LIMIT, Math.max(MIN_CIRCULATION_LIMIT, saved));
+  } catch (error) {
+    console.error("Das Umlauflimit konnte nicht geladen werden.", error);
+    return DEFAULT_CIRCULATION_LIMIT;
+  }
+}
+
+function saveCirculationLimit() {
+  try {
+    localStorage.setItem(CIRCULATION_LIMIT_KEY, String(circulationLimit));
+  } catch (error) {
+    console.error("Das Umlauflimit konnte nicht gespeichert werden.", error);
+    elements.saveStatus.textContent = "Einstellungen konnten nicht gespeichert werden";
+  }
+}
+
+function setCirculationLimit(nextLimit) {
+  const parsedLimit = Number(nextLimit);
+  if (!Number.isInteger(parsedLimit) || nextLimit === "") {
+    elements.circulationLimitInput.value = String(circulationLimit);
+    return;
+  }
+  circulationLimit = Math.min(
+    MAX_CIRCULATION_LIMIT,
+    Math.max(MIN_CIRCULATION_LIMIT, parsedLimit),
+  );
+  elements.circulationLimitInput.value = String(circulationLimit);
+  saveCirculationLimit();
+  renderStudy();
+  setFeedback(`${circulationLimit} Wörter können maximal im Umlauf sein.`);
 }
 
 function setStackCount(nextCount) {
@@ -312,9 +355,13 @@ function refreshVoiceOptions() {
 
 function isValidBackup(backup) {
   const backupStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
+  const backupCirculationLimit = backup.circulationLimit ?? MAX_CIRCULATION_LIMIT;
   if (!Number.isInteger(backupStackCount)
     || backupStackCount < MIN_STACK_COUNT
     || backupStackCount > LEGACY_MAX_STACK_COUNT
+    || !Number.isInteger(backupCirculationLimit)
+    || backupCirculationLimit < MIN_CIRCULATION_LIMIT
+    || backupCirculationLimit > MAX_CIRCULATION_LIMIT
     || backup.format !== "wortweise-backup"
     || backup.version !== 1
     || !Array.isArray(backup.words)
@@ -342,8 +389,8 @@ function isValidBackup(backup) {
 
   const listsToCheck = Array.isArray(backup.lists) ? backup.lists : [{ words: backup.words }];
   return listsToCheck.every((list) =>
-    Array.from({ length: backupStackCount - 2 }, (_, index) => index + 1).every((stack) =>
-      list.words.filter((word) => word.stack === stack).length <= STACK_CAPACITY));
+    list.words.filter((word) =>
+      word.stack > 0 && word.stack < backupStackCount - 1).length <= backupCirculationLimit);
 }
 
 function saveProgress() {
@@ -361,9 +408,22 @@ function getStackCounts() {
   return getStacks().map((_, index) => words.filter((word) => word.stack === index).length);
 }
 
+function getCirculationCount() {
+  return words.filter((word) =>
+    word.stack > 0 && word.stack < stackCount - 1).length;
+}
+
 function selectNextWord() {
+  const circulationCount = getCirculationCount();
+  const canSelectRetry = (candidate) =>
+    candidate && (candidate.stack !== 0 || circulationCount < circulationLimit);
+
   while (retryQueue.length) {
-    const dueRetryIndex = retryQueue.findIndex((retry) => retry.dueTurn <= studyTurns);
+    const dueRetryIndex = retryQueue.findIndex((retry) => {
+      if (retry.dueTurn > studyTurns) return false;
+      const candidate = words.find((word) => word.id === retry.id);
+      return canSelectRetry(candidate);
+    });
     if (dueRetryIndex < 0) break;
     const [retry] = retryQueue.splice(dueRetryIndex, 1);
     const candidate = words.find((word) => word.id === retry.id);
@@ -374,13 +434,16 @@ function selectNextWord() {
   const counts = getStackCounts();
   for (let stack = 0; stack < stackCount - 1; stack += 1) {
     if (stack > 0 && counts[stack] === 0) continue;
-    if (stack < stackCount - 2 && counts[stack + 1] >= STACK_CAPACITY) continue;
+    if (stack === 0 && circulationCount >= circulationLimit) continue;
     const candidate = words.find((word) => word.stack === stack && !queuedIds.has(word.id));
     if (candidate) return candidate;
   }
 
   while (retryQueue.length) {
-    const [retry] = retryQueue.splice(0, 1);
+    const retryIndex = retryQueue.findIndex((retry) =>
+      canSelectRetry(words.find((word) => word.id === retry.id)));
+    if (retryIndex < 0) break;
+    const [retry] = retryQueue.splice(retryIndex, 1);
     const candidate = words.find((word) => word.id === retry.id);
     if (candidate) return candidate;
   }
@@ -392,6 +455,7 @@ function renderStacks() {
   elements.stackList.replaceChildren();
   elements.stackList.style.gridTemplateColumns = `repeat(${stackCount}, minmax(0, 1fr))`;
   elements.stackCountInput.value = String(stackCount);
+  elements.circulationLimitInput.value = String(circulationLimit);
 
   getStacks().forEach((stack, index) => {
     const card = document.createElement("button");
@@ -417,7 +481,9 @@ function renderStacks() {
     count.textContent = String(counts[index]);
     const capacity = document.createElement("div");
     capacity.className = "stack-capacity";
-    capacity.textContent = index > 0 && index < stackCount - 1 ? `von ${STACK_CAPACITY}` : "Wörter";
+    capacity.textContent = index > 0 && index < stackCount - 1
+      ? "im Umlauf"
+      : "Wörter";
 
     card.append(heading, count, capacity);
     elements.stackList.append(card);
@@ -856,11 +922,14 @@ elements.answerForm.addEventListener("submit", (event) => {
   studyTurns += 1;
 
   if (answer !== current.text) {
+    if (current.stack > 0) {
+      current.stack -= 1;
+    }
     const stackName = getStacks()[current.stack].name;
     const location = current.stack === 0 ? "im Vorrat"
       : current.stack === stackCount - 1 ? "im Tresor"
         : `in ${stackName}`;
-    setFeedback(`Noch nicht ganz. Das Wort bleibt ${location} und wird unabhängig vom Stapel erneut vorgelegt.`, true);
+    setFeedback(`Noch nicht ganz. Das Wort rückt zurück ${location} und wird unabhängig vom Stapel erneut vorgelegt.`, true);
     retryQueue.push({ id: current.id, dueTurn: studyTurns + ERROR_RETRY_DELAY });
     showSpellingCorrection(current.text, answer);
     const currentIndex = words.indexOf(current);
@@ -873,9 +942,8 @@ elements.answerForm.addEventListener("submit", (event) => {
 
   hideSpellingCorrection();
   if (current.stack < stackCount - 1) {
-    const nextStackCount = words.filter((word) => word.stack === current.stack + 1).length;
-    if (current.stack < stackCount - 2 && nextStackCount >= STACK_CAPACITY) {
-      setFeedback(`Richtig! Stapel ${current.stack + 2} ist gerade voll. Das Wort bleibt hier.`);
+    if (current.stack === 0 && getCirculationCount() >= circulationLimit) {
+      setFeedback(`Richtig! Das Umlauflimit von ${circulationLimit} Wörter ist erreicht. Das Wort bleibt im Vorrat.`);
       advanceToNextWord();
       return;
     }
@@ -921,8 +989,13 @@ elements.stackCountInput.addEventListener("change", () => {
   setStackCount(elements.stackCountInput.value);
 });
 
+elements.circulationLimitInput.addEventListener("change", () => {
+  setCirculationLimit(elements.circulationLimitInput.value);
+});
+
 elements.stackCountDefault.addEventListener("click", () => {
   setStackCount(DEFAULT_STACK_COUNT);
+  setCirculationLimit(DEFAULT_CIRCULATION_LIMIT);
 });
 
 elements.stackDialogClose.addEventListener("click", () => {
@@ -1002,6 +1075,7 @@ elements.exportButton.addEventListener("click", () => {
     version: 1,
     exportedAt: new Date().toISOString(),
     stackCount,
+    circulationLimit,
     activeListId,
     lists,
     words,
@@ -1027,6 +1101,10 @@ elements.backupFile.addEventListener("change", async () => {
     }
     const importedStackCount = backup.stackCount ?? DEFAULT_STACK_COUNT;
     stackCount = Math.min(MAX_STACK_COUNT, importedStackCount);
+    circulationLimit = Math.min(
+      MAX_CIRCULATION_LIMIT,
+      Math.max(MIN_CIRCULATION_LIMIT, backup.circulationLimit ?? DEFAULT_CIRCULATION_LIMIT),
+    );
     if (Array.isArray(backup.lists) && backup.lists.length) {
       lists = backup.lists.map((list) => ({
         ...list,
@@ -1048,6 +1126,7 @@ elements.backupFile.addEventListener("change", async () => {
       if (activeList) activeList.words = words;
     }
     saveStackCount();
+    saveCirculationLimit();
     currentWordId = null;
     studyTurns = 0;
     retryQueue.length = 0;

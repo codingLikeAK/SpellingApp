@@ -192,6 +192,7 @@ h2 {
 .stack-settings {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin: -7px 0 16px;
   color: #687269;

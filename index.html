@@ -39,8 +39,12 @@
           <label for="stack-count-input">Anzahl der Ablageflächen:</label>
           <input id="stack-count-input" type="number" min="3" max="5" step="1" value="5"
             inputmode="numeric" aria-describedby="stack-count-help">
+          <label for="circulation-limit-input">Wörter im Umlauf:</label>
+          <input id="circulation-limit-input" type="number" min="1" max="1000" step="1" value="20"
+            inputmode="numeric" aria-describedby="circulation-limit-help">
           <button class="secondary-button" id="stack-count-default" type="button">Standardwerte</button>
           <span class="visually-hidden" id="stack-count-help">Mindestens 3, maximal 5 Ablageflächen.</span>
+          <span class="visually-hidden" id="circulation-limit-help">Mindestens 1, maximal 1000 Wörter im Umlauf.</span>
         </div>
         <div class="stack-list" id="stack-list" aria-label="Wörter je Lernstapel"></div>
       </section>
