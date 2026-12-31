@@ -42,6 +42,8 @@ const elements = {
   rateValue: document.querySelector("#rate-value"),
   speechNote: document.querySelector("#speech-note"),
   feedback: document.querySelector("#feedback"),
+  successCard: document.querySelector("#success-card"),
+  successWord: document.querySelector("#success-word"),
   saveStatus: document.querySelector("#save-status"),
   wordFile: document.querySelector("#word-file"),
   wordList: document.querySelector("#word-list"),
@@ -68,6 +70,7 @@ let words = getActiveList()?.words ?? [];
 let speechSettings = loadSpeechSettings();
 let currentWordId = null;
 let feedbackTimer;
+let successTimer;
 let speechStartTimer = null;
 let studyTurns = 0;
 const retryQueue = [];
@@ -858,6 +861,20 @@ function showSpellingCorrection(expected, actual) {
   elements.correctionCard.hidden = false;
 }
 
+function showCorrectAnswer(answer) {
+  window.clearTimeout(successTimer);
+  elements.successWord.textContent = answer;
+  elements.successCard.hidden = false;
+  successTimer = window.setTimeout(() => {
+    elements.successCard.hidden = true;
+  }, 3500);
+}
+
+function hideCorrectAnswer() {
+  window.clearTimeout(successTimer);
+  elements.successCard.hidden = true;
+}
+
 function hideSpellingCorrection() {
   elements.correctionCard.hidden = true;
 }
@@ -942,6 +959,7 @@ elements.answerForm.addEventListener("submit", (event) => {
     setFeedback("Bitte schreibe zuerst ein Wort auf.", true);
     return;
   }
+  hideCorrectAnswer();
   studyTurns += 1;
 
   if (answer !== current.text) {
@@ -971,6 +989,7 @@ elements.answerForm.addEventListener("submit", (event) => {
   hideSpellingCorrection();
   if (current.stack < stackCount - 1) {
     if (current.stack === 0 && getCirculationCount() >= circulationLimit) {
+      showCorrectAnswer(current.text);
       setFeedback(`Richtig! Das Umlauflimit von ${circulationLimit} Wörter ist erreicht. Das Wort bleibt im Vorrat.`);
       advanceToNextWord();
       return;
@@ -987,6 +1006,7 @@ elements.answerForm.addEventListener("submit", (event) => {
     });
   }
 
+  showCorrectAnswer(current.text);
   setFeedback(current.stack === stackCount - 1 ? "Richtig – dieses Wort sitzt!" : "Richtig! Das Wort rückt einen Stapel weiter.");
   saveProgress();
   advanceToNextWord();

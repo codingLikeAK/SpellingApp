@@ -584,6 +584,25 @@ button:disabled {
   color: #a7473c;
 }
 
+.success-card {
+  margin-top: 6px;
+  padding: 11px 14px;
+  border: 1px solid #d7e7d8;
+  border-radius: 10px;
+  background: #f4faf4;
+  color: var(--green);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.success-label {
+  margin-right: 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .correction-card {
   margin-top: 6px;
   padding: 11px 14px;
@@ -992,6 +1011,7 @@ footer {
 }
 
 :root[data-theme="dark"] .sound-orb,
+:root[data-theme="dark"] .success-card,
 :root[data-theme="dark"] .correction-card {
   background: #252d25;
 }
