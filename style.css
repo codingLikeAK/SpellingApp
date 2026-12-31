@@ -359,6 +359,31 @@ h2 {
   border-bottom: 0;
 }
 
+.stack-dialog-word {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stack-dialog-word-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stack-dialog-reset-button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e4e9e1;
+  border-radius: 7px;
+  background: white;
+  color: #9b4439;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+}
+
 .stack-dialog-words .stack-dialog-empty {
   color: var(--muted);
 }
@@ -961,7 +986,8 @@ footer {
 :root[data-theme="dark"] .word-edit-input,
 :root[data-theme="dark"] .word-edit-save,
 :root[data-theme="dark"] .word-edit-cancel,
-:root[data-theme="dark"] .word-delete-button {
+:root[data-theme="dark"] .word-delete-button,
+:root[data-theme="dark"] .stack-dialog-reset-button {
   border-color: #354138;
   background: #202720;
   color: var(--ink);

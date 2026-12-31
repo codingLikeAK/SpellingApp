@@ -462,6 +462,19 @@ function selectNextWord() {
     }
   }
 
+  if (circulationCount === 1) {
+    const soleCandidate = words.find((word) =>
+      word.stack > 0 && word.stack < stackCount - 1);
+    if (soleCandidate) {
+      promotionQueue.splice(
+        0,
+        promotionQueue.length,
+        ...promotionQueue.filter((promotion) => promotion.id !== soleCandidate.id),
+      );
+      return soleCandidate;
+    }
+  }
+
   while (retryQueue.length) {
     const retryIndex = retryQueue.findIndex((retry) =>
       canSelectRetry(words.find((word) => word.id === retry.id)));
@@ -542,7 +555,23 @@ function openStackWords(stackIndex) {
   } else {
     stackWords.forEach((word) => {
       const item = document.createElement("li");
-      item.textContent = word.text;
+      item.className = "stack-dialog-word";
+
+      const text = document.createElement("span");
+      text.className = "stack-dialog-word-text";
+      text.textContent = word.text;
+      item.append(text);
+
+      if (stackIndex !== 0) {
+        const resetButton = document.createElement("button");
+        resetButton.type = "button";
+        resetButton.className = "stack-dialog-reset-button";
+        resetButton.textContent = "In den Vorrat zurück";
+        resetButton.setAttribute("aria-label", `${word.text} in den Vorrat zurücksetzen`);
+        resetButton.addEventListener("click", () => resetWordToStock(word.id, stackIndex));
+        item.append(resetButton);
+      }
+
       elements.stackDialogWords.append(item);
     });
   }
@@ -677,6 +706,26 @@ function startWordEdit(word, textContainer) {
   textContainer.replaceChildren(input, saveButton, cancelButton);
   input.focus();
   input.select();
+}
+
+function resetWordToStock(wordId, stackIndex) {
+  const word = words.find((item) => item.id === wordId);
+  if (!word || word.stack === 0) return;
+
+  word.stack = 0;
+  retryQueue.splice(0, retryQueue.length, ...retryQueue.filter((retry) => retry.id !== wordId));
+  promotionQueue.splice(0, promotionQueue.length, ...promotionQueue.filter((promotion) => promotion.id !== wordId));
+  if (currentWordId === wordId) {
+    currentWordId = null;
+  }
+
+  hideSpellingCorrection();
+  hideCorrectAnswer();
+  saveProgress();
+  renderStudy();
+  renderWordOverview();
+  openStackWords(stackIndex);
+  setFeedback(`${word.text} wurde in den Vorrat zurückgesetzt.`);
 }
 
 function deleteWord(wordId) {
